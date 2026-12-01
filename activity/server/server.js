@@ -11,6 +11,7 @@ import { WAGERS, wagerView, makeOffer, clearOffer, acceptOffer, settleWager, onP
 import { MULTI_GAMES, joinMulti, handleMulti, leaveMulti, tickMulti } from "./games/action/multi.js";
 import { handleFarm, recoverFarmPending } from "./games/life/farm.js";
 import { handleMmo, mmoClose, mmoSave, recoverMmoPending } from "./games/mmo/world.js";
+import { handleSv, svClose, tickSv } from "./games/survivors/room.js";
 import { handleGacha, handleGachaBoard } from "./games/life/gacha.js";
 import { handleGallery, serveGallery } from "./media/gallery.js";
 import { handlePc, startPc } from "./pcbuild/pcbuild.js";
@@ -353,6 +354,7 @@ wss.on("connection", (ws, req) => {
     if (m.t === "gboard") { handleGachaBoard(ws, m); return; }
     if (m.t === "gc") { handleGacha(ws, m).catch((e) => console.log("卡冊錯誤", e && e.message)); return; }
     if (m.t === "mo") { handleMmo(ws, m).catch((e) => console.log("江湖錯誤", e && e.stack)); return; }
+    if (m.t === "sv") { handleSv(ws, m); return; }
     if (m.t === "fm") { handleFarm(ws, m).catch((e) => console.log("農場錯誤", e && e.message)); return; }
     if (m.t === "clist") { send(ws, { t: "clist", rooms: [...listRooms(), ...listBoardRooms()] }); return; }     // 旁觀大廳：賭場／牌桌＋棋類
     if (typeof m.t === "string" && /^(cjoin|cmode|creset|cplay|cbj|cstone|chorse|clist|clogq|fget|fforge|fsell|fboard)$/.test(m.t)) { handleCasino(ws, m); return; }
@@ -472,6 +474,7 @@ wss.on("connection", (ws, req) => {
     tetrisClose(ws);
     theaterClose(ws);
     mmoClose(ws);
+    svClose(ws);
     if (ws.multi) { leaveMulti(ws); return; }
     const room = ws.room;
     if (!room) return;
@@ -520,6 +523,7 @@ setInterval(() => {
 
 // 小朋友上下樓梯：60 tick/秒
 setInterval(tickMulti, 1000 / 60);
+setInterval(tickSv, 50);
 setInterval(tickTetris, 60000);
 
 // 心跳：斷線的連線清掉；沒人的房間 10 分鐘後刪除
