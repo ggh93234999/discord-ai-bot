@@ -344,7 +344,15 @@ export function playerSprite(ch, seat, frame, flip) {
 export const swordSprite = (kind) => artCanvas("sw" + kind, "x_sword", kind ? 40 : 28, { pad: kind ? 12 : 0, glow: kind ? "rgba(255,210,90,.55)" : null }) || swordProc(kind);
 export const daggerSprite = (kind) => (kind ? daggerProc(kind) : artCanvas("kn0", "x_arrow", 9) || daggerProc(kind));
 export const orbSprite = (evo) => artCanvas("orb" + evo, "x_sword", evo ? 32 : 26, { pad: 10, glow: evo ? "rgba(255,215,110,.5)" : "rgba(120,190,255,.5)" }) || orbProc(evo);
-export const pickupSprite = (type) => (type === 0 ? artCanvas("pk0", "i_hp", 36, { pad: 8, glow: "rgba(255,90,110,.4)" }) : type === 1 ? artCanvas("pk1", "e_chest", 46, { pad: 10, glow: "rgba(255,210,90,.55)" }) : artCanvas("pk2", "x_taiji", 34, { pad: 8, glow: "rgba(110,170,255,.5)" })) || pickupProc(type);
+const bellProc = () => make("pk4", 44, 44, (g) => {
+  wash(g, 0, 0, 21, "rgba(120,220,255,.5)");
+  g.fillStyle = "#b8862a"; g.strokeStyle = "#2a1a06"; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(-11, 9); g.quadraticCurveTo(-11, -12, 0, -12); g.quadraticCurveTo(11, -12, 11, 9); g.closePath(); g.fill(); g.stroke();
+  g.fillRect(-13, 8, 26, 4); g.strokeRect(-13, 8, 26, 4); g.beginPath(); g.arc(0, -14, 3, 0, TAU); g.stroke();
+  g.strokeStyle = "rgba(255,240,200,.7)"; g.beginPath(); g.moveTo(-5, -6); g.lineTo(-6, 4); g.stroke();
+});
+const itemSprite = (type) => type === 3 ? artCanvas("pk3", "x_talisman", 34, { pad: 8, glow: "rgba(255,215,90,.6)" }) : type === 4 ? bellProc() : artCanvas("pk5", "i_mp", 34, { pad: 8, glow: "rgba(255,120,60,.6)" });
+export const pickupSprite = (type) => type >= 3 ? itemSprite(type) || pickupProc(type) : (type === 0 ? artCanvas("pk0", "i_hp", 36, { pad: 8, glow: "rgba(255,90,110,.4)" }) : type === 1 ? artCanvas("pk1", "e_chest", 46, { pad: 10, glow: "rgba(255,210,90,.55)" }) : artCanvas("pk2", "x_taiji", 34, { pad: 8, glow: "rgba(110,170,255,.5)" })) || pickupProc(type);
 
 export const projSprite = (k) => (k === 8 ? artCanvas("pj8", "x_bloom", 38) : k === 10 ? artCanvas("pj10", "x_flame", 34, { pad: 8, glow: "rgba(120,255,170,.5)" }) : k === 11 ? artCanvas("pj11", "x_halo", 30) : k === 12 ? artCanvas("pj12", "x_slash", 100) : k === 4 ? artCanvas("pj4", "x_slash", 70) : k === 5 ? artCanvas("pj5", "x_sword", 34, { pad: 6, glow: "rgba(120,190,255,.45)" }) : k === 7 ? artCanvas("pj7", "x_talisman", 32, { pad: 5, glow: "rgba(255,200,80,.5)" }) : null);
 for (const n of ["x_slash", "x_talisman", "x_taiji", "x_crack", "x_halo", "x_bloom", "x_dry", "x_mist", "x_flame", "x_sword"]) art(n);

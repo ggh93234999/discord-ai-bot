@@ -15,8 +15,8 @@ export const WEAPONS = {
         ups: ["多劈一道", "傷害與範圍提高", "多劈一道", "傷害與範圍提高", "多劈一道", "傷害與範圍提高", "多劈一道"], evod: "多三道雷，範圍與傷害大增" },
   ink: { n: "墨潮", pair: "pd", evo: "墨海無涯", d: "從身上擴散一圈墨浪，擊退並傷害敵人",
          ups: ["範圍變大", "傷害提高", "範圍變大", "冷卻縮短", "範圍變大", "傷害提高", "範圍變大"], evod: "常駐的墨海領域，持續侵蝕範圍內所有敵人" },
-  kn: { n: "暗器", pair: "ps", evo: "暴雨梨花", d: "朝面對的方向射出一排飛鏢",
-        ups: ["多一枚", "傷害提高", "多一枚、射速提高", "傷害提高", "多一枚、多穿透一隻", "傷害提高", "多一枚"], evod: "四面八方同時打出梨花暴雨" },
+  kn: { n: "暗器", pair: "ps", evo: "暴雨梨花", d: "朝最近的敵人射出一排飛鏢",
+        ups: ["傷害、射速提高", "多一枚、可穿透一隻", "傷害、射速提高", "多一枚、多穿透一隻", "傷害、射速提高", "多一枚、多穿透一隻", "傷害、射速提高"], evod: "四面八方同時打出梨花暴雨" },
   fi: { n: "火符", pair: "ph", evo: "業火焚天", d: "在敵人腳下燃起烈火，持續灼燒",
         ups: ["火圈變大", "傷害提高", "多燃一處", "火圈變大", "傷害提高", "多燃一處", "火圈變大"], evod: "火圈更大、燒得更久、更痛" },
   // ---- 劍客專屬
@@ -109,18 +109,18 @@ export const CHARS = [
     wp: ["sw", "sl", "bm", "qk", "jz", "orb", "kn", "jr", "fe", "by"], pp: ["pw", "pc", "ph", "pd", "ps", "pa", "jy", "cr", "cd", "jh"],
     tal: { n: "劍心", d: "所有傷害 +10%、技能冷卻 −5%", dmg: 0.1, cd: 0.05 },
     core: { k: "combo", n: "劍意", d: "連續擊殺會累積「劍意」層數（3 秒沒殺敵就清空），每層傷害 +1%；層數到 10、20、30 會自動爆出一圈劍氣" } },
-  { n: "劍修", w: "orb", hp: 105, sp: 190, d: "劍陣護身，近戰很穩", hat: "crown", wp: ["orb", "jl", "jr", "jm", "gc", "sw", "ink", "qk", "wl", "yt"], pp: ["pa", "gg", "pw", "sd", "jq", "pd", "ph", "pc", "pm"],
+  { n: "劍修", w: "orb", hp: 120, sp: 190, d: "劍陣護身，近戰很穩", hat: "crown", wp: ["orb", "jl", "jr", "jm", "gc", "sw", "ink", "qk", "wl", "yt"], pp: ["pa", "gg", "pw", "sd", "jq", "pd", "ph", "pc", "pm"],
     tal: { n: "御劍", d: "技能範圍 +15%、所有傷害 +10%、受到的傷害 −5%", area: 0.15, dmg: 0.1, arm: 0.05 },
     core: { k: "shield", n: "劍盾", d: "環身的劍能擋下攻擊：最多 3 層劍盾，被擊中時消耗 1 層，完全抵銷這次傷害並震開周圍敵人；每 6 秒自動回復 1 層" } },
-  { n: "道士", w: "th", hp: 105, sp: 185, d: "站定入定、布陣控場的符籙師", hat: "daoist",
+  { n: "道士", w: "th", hp: 115, sp: 185, d: "站定入定、布陣控場的符籙師", hat: "daoist",
     wp: ["th", "fz", "fl", "zl", "wl", "fi", "ink", "jr", "yt", "by"], pp: ["pc", "ph", "pd", "pw", "pa", "pm", "md", "dh", "fy"],
     tal: { n: "符籙", d: "技能冷卻 −10%、技能範圍 +10%、所有傷害 +10%", cd: 0.1, area: 0.1, dmg: 0.1 },
     core: { k: "med", n: "入定", d: "站著不動 0.6 秒就進入入定：傷害 +30%、技能冷卻加快 35%，腳下浮現太極。一移動就解除" } },
-  { n: "墨客", w: "ink", hp: 100, sp: 190, d: "墨浪推開怪群", hat: "scholar", wp: ["ink", "pm", "ml", "bs", "yt", "th", "fi", "wl", "jr", "fe"], pp: ["pd", "nm", "bf", "fb", "pc", "ph", "pa", "pm", "ps", "pw"],
+  { n: "墨客", w: "ink", hp: 115, sp: 190, d: "墨浪推開怪群", hat: "scholar", wp: ["ink", "pm", "ml", "bs", "yt", "th", "fi", "wl", "jr", "fe"], pp: ["pd", "nm", "bf", "fb", "pc", "ph", "pa", "pm", "ps", "pw"],
     tal: { n: "墨韻", d: "技能範圍 +20%、拾取範圍 +30%、所有傷害 +10%", area: 0.2, mag: 0.3, dmg: 0.1 },
     core: { k: "trail", n: "墨痕", d: "移動時在身後留下墨跡，敵人踩到會受傷，墨跡約持續 2.5 秒。走位本身就是攻擊" } },
-  { n: "俠女", w: "kn", hp: 100, sp: 205, d: "身法快，暗器連發", hat: "ribbon", wp: ["kn", "lh", "dw", "lx", "fe", "sw", "fi", "jr", "wl", "by"], pp: ["ps", "lf", "dd", "qs", "pw", "ph", "pd", "pc", "pm", "pa"],
-    tal: { n: "輕功", d: "移動速度 +12%、所有傷害 +5%", spd: 0.12, dmg: 0.05 },
+  { n: "俠女", w: "kn", hp: 110, sp: 205, d: "身法快，暗器連發", hat: "ribbon", wp: ["kn", "lh", "dw", "lx", "fe", "sw", "fi", "jr", "wl", "by"], pp: ["ps", "lf", "dd", "qs", "pw", "ph", "pd", "pc", "pm", "pa"],
+    tal: { n: "輕功", d: "移動速度 +12%、所有傷害 +10%", spd: 0.12, dmg: 0.1 },
     core: { k: "dodge", n: "閃影", d: "有 20% 機率閃開任何攻擊；閃開時留下殘影，並向四面射出 8 枚暗器反擊" } },
   { n: "巫祝", w: "fi", hp: 100, sp: 188, d: "放火燒地，適合守點", hat: "horn", wp: ["fi", "gh", "by", "xj", "fs", "th", "kn", "qk", "jr", "fe"], pp: ["ph", "yh", "pa", "xn", "sj", "pc", "ps", "pw", "pm"],
     tal: { n: "巫火", d: "所有傷害 +15%、每秒回血 0.4", dmg: 0.15, regen: 0.4 },
@@ -153,7 +153,7 @@ export const ET = [
 ];
 
 // 事件種類（伺服器快照裡的 events）
-export const EV = { HIT: 0, DIE: 1, THUNDER: 2, BOSS: 5, LEVEL: 6, EVOLVE: 7, CHEST: 8, SWARM: 9, HEAL: 10, MAGNET: 11, REVIVE: 12, DOWN: 13, FX: 14 };
+export const EV = { HIT: 0, DIE: 1, THUNDER: 2, BOSS: 5, LEVEL: 6, EVOLVE: 7, CHEST: 8, SWARM: 9, HEAL: 10, MAGNET: 11, REVIVE: 12, DOWN: 13, FX: 14 , EVENT: 15, ITEM: 16 };
 
 export const needXp = (L) => Math.round(3 + 3 * L + 0.18 * L * L + 0.015 * L * L * L);
 
@@ -164,3 +164,26 @@ export function orbitSwords(w, t, px, py, area) {
   if (w.evo) { ring(n, 95 * area, 3.4, 1); ring(n + 3, 170 * area, 2.6, -1); } else ring(n, 95 * area, 3.4, 1);
   return out;
 }
+
+// Boss 掉落的秘卷：擊敗前兩隻 Boss 後，每人三選一（效果寫在 sim.js 的 recalc／stepPlayers）
+export const ARCANA = {
+  pj: { n: "破軍", d: "暴擊率 +15%，暴擊傷害 +50%" },
+  sd: { n: "縮地", d: "移動速度 +20%，拾取範圍 +50%" },
+  wx: { n: "萬象", d: "所有技能範圍 +25%" },
+  sm: { n: "時墨", d: "所有技能冷卻 −15%" },
+  xy: { n: "血飲", d: "每擊殺一隻怪回復 0.5 生命" },
+  jz: { n: "金鐘", d: "受到的傷害 −20%" },
+  tm: { n: "天命", d: "最大生命 +30%，並多 1 次復活" },
+  yj: { n: "炎劫", d: "每 4 秒在身邊引爆一圈墨火（傷害隨等級成長）" },
+  jl: { n: "聚靈", d: "你撿到的經驗 +25%（全隊共用）" },
+};
+// 隨機事件（每 2 分鐘左右一次，避開 Boss 登場的時間）
+export const EVENTS = [
+  { id: 0, n: "墨雨", d: "墨雨傾盆，20 秒內所有怪物移動變慢", dur: 20, good: true },
+  { id: 1, n: "妖霧", d: "妖霧瀰漫，25 秒內視野變小、怪物變多", dur: 25 },
+  { id: 2, n: "精英護送隊", d: "一支精英隊伍來襲，擊敗精英可得寶箱", dur: 0 },
+  { id: 3, n: "限時寶箱", d: "附近出現一個寶箱，30 秒內撿到才算數", dur: 30, good: true },
+  { id: 4, n: "狂潮", d: "15 秒內怪物移動加快", dur: 15 },
+];
+// 特殊拾取物（type 3～5；0 靈芝、1 寶箱、2 磁石）
+export const ITEMS = { 3: { n: "清屏符", d: "消滅畫面內所有一般怪" }, 4: { n: "定身鐘", d: "全場怪物定身 6 秒" }, 5: { n: "戰意丹", d: "12 秒內傷害 ×1.6" } };

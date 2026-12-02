@@ -2,17 +2,18 @@
 // 連線：JSON 控制訊息（t:"sv"）＋二進位遊戲快照（格式對應 server/games/survivors/room.js 的 encode）。
 import "./sv.css";
 import { wsUrl } from "../gomoku.js";
-import { AW, AH, WEAPONS, PASSIVES, CHARS, ET, EV, SEAT_COLORS, WLIST, orbitSwords } from "../../shared/svdata.js";
+import { AW, AH, WEAPONS, PASSIVES, CHARS, ET, EV, SEAT_COLORS, WLIST, ARCANA, EVENTS, ITEMS, orbitSwords } from "../../shared/svdata.js";
 import * as D from "./svdraw.js";
 import { art } from "../mmo/art.js";
 import { sfx } from "./svsfx.js";
 import { openGuide } from "./guide.js";
-import { wIcon, pIcon } from "./svicons.js";
+import { wIcon, pIcon, iconImg } from "./svicons.js";
 
 const VH = 720, MAXV = 1700, DELAY = 100;
 const TAU = Math.PI * 2;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const DIFFS = [["easy", "輕鬆"], ["normal", "普通"], ["hard", "艱難"]];
+const DDESC = { easy: "怪物較少、較弱、傷害減半左右，每人 2 次復活，適合第一次玩", normal: "標準難度", hard: "怪物更多、更硬、更快" };
 const SP_PJ = [540, 540, 680, 680, 560, 480, 0, 420, 320, 560, 260, 480, 300], SP_EB = [150, 230];
 const fmtT = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -50,6 +51,7 @@ export function mountSv(root, { env, back }) {
   root.innerHTML = `
   <div class="sv">
     <canvas class="sv-cv"></canvas>
+    <div class="sv-fog" hidden></div><div class="sv-rain" hidden></div>
     <div class="sv-hud" hidden>
       <div class="sv-xp"><i></i><b></b></div>
       <div class="sv-time"><b>00:00</b><div class="sv-boss" hidden><span></span><div><i></i></div></div></div>
@@ -57,7 +59,10 @@ export function mountSv(root, { env, back }) {
       <div class="sv-me"><div class="sv-hpbar"><i></i><span></span></div></div>
       <div class="sv-team"></div>
       <div class="sv-kit"></div>
-      <div class="sv-btns"><button class="sv-mute" title="音效 (M)"></button><button class="sv-leave" title="離開">離開</button></div>
+      <div class="sv-btns"><button class="sv-mute" title="靜音 (M)"></button><button class="sv-set" title="音量">⚙</button><button class="sv-leave" title="離開">離開</button>
+        <div class="sv-vol" hidden><label>音樂<input type="range" id="sv-vm" min="0" max="100"></label><label>音效<input type="range" id="sv-vs" min="0" max="100"></label></div></div>
+      <div class="sv-evt" hidden></div>
+      <div class="sv-latejoin" hidden><button class="sv-go" data-late="open">加入戰局</button><div class="sv-late-ch" hidden></div></div>
       <div class="sv-banner"></div>
       <div class="sv-toasts"></div>
       <div class="sv-down" hidden></div>
@@ -78,7 +83,7 @@ export function mountSv(root, { env, back }) {
   let seq = 0, lastSend = 0, pending = [], dirX = 0, dirY = 0, kx = 0, ky = 0, joy = null;
   const pred = { x: AW / 2, y: AH / 2, ok: false };
   const cam = { x: AW / 2, y: AH / 2 };
-  let lobbyT = 0, spectate = -1, lastChoiceKey = "", hudAt = 0, clock = 0, raf = 0, last = performance.now();
+  let lateTold = false, lobbyT = 0, spectate = -1, lastChoiceKey = "", hudAt = 0, clock = 0, raf = 0, last = performance.now();
   const parts = [], texts = [], fxs = [], evq = [];
   const flip = new Uint8Array(1500), prevX = new Float32Array(1500);
   let scale = 1, vw = 1280, vh = VH, dpr = 1, cw = 0, ch = 0;
@@ -91,7 +96,7 @@ export function mountSv(root, { env, back }) {
   function connect() {
     ws = new WebSocket(wsUrl(env.inDiscord));
     ws.binaryType = "arraybuffer";
-    ws.onopen = () => { retry = 0; connEl.hidden = true; send({ a: "join", room: env.instanceId, name: (env.session && env.session.name) || "" }); };
+    ws.onopen = () => { retry = 0; connEl.hidden = true; send({ a: "join", room: env.instanceId, name: (env.session && env.session.name) || "", token: (env.session && env.session.token) || "", cid: clientId() }); };
     ws.onmessage = (e) => {
       if (typeof e.data === "string") { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === "sv") onMsg(m); }
       else onSnap(e.data);
@@ -99,13 +104,18 @@ export function mountSv(root, { env, back }) {
     ws.onclose = () => { if (closed) return; connEl.hidden = false; connEl.textContent = "連線中斷，重新連線…"; setTimeout(connect, Math.min(5000, 700 * ++retry)); };
     ws.onerror = () => {};
   }
+  function clientId() {
+    let id = ""; try { id = localStorage.getItem("sv_cid") || ""; if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("sv_cid", id); } } catch { id = "t" + Math.random().toString(36).slice(2); }
+    return id;
+  }
   function onMsg(m) {
+    if (m.a === "kicked") { toast("你在別的視窗進入了這一局，這裡改為旁觀"); return; }
     if (m.a === "room") {
       lobby = m; seat = m.you; const was = phase; phase = m.phase;
       if (phase === "lobby") { sfx.stopMusic(); snaps.length = 0; team = null; me = null; pred.ok = false; overEl.hidden = true; lvEl.hidden = true; hud.hidden = true; renderLobby(); }
       else if (phase === "play") { lobbyEl.hidden = true; overEl.hidden = true; hud.hidden = false; if (was !== "play") { sfx.music("calm"); parts.length = 0; texts.length = 0; fxs.length = 0; } }
     } else if (m.a === "team") { team = m; }
-    else if (m.a === "me") { me = m; renderChoices(); }
+    else if (m.a === "me") { if (m.late && !lateTold) { lateTold = true; toast(`中途加入：已自動補上 ${m.late} 次升級`); } me = m; renderChoices(); }
     else if (m.a === "over") { showOver(m); }
   }
   function onSnap(buf) {
@@ -150,6 +160,7 @@ export function mountSv(root, { env, back }) {
         <div class="sv-chars">${chars}</div>
         <div class="sv-det"><b>${sel.n}</b>　天賦「${sel.tal.n}」：${sel.tal.d}<br>${sel.core ? `核心機制「${sel.core.n}」：${sel.core.d}<br>` : ""}可學武器：${sel.wp.map((id) => WEAPONS[id].n).join("、")}<br>可學被動：${sel.pp.map((id) => PASSIVES[id].n).join("、")}</div>
         <div class="sv-row"><span>難度</span><div class="sv-seg">${DIFFS.map(([k, n]) => `<button data-diff="${k}" class="${lobby.diff === k ? "on" : ""}" ${mySeat < 0 ? "disabled" : ""}>${n}</button>`).join("")}</div><button class="sv-guide-btn" data-act="guide">📖 遊戲說明／技能圖鑑</button></div>
+        <p class="sv-dd">${DDESC[lobby.diff] || ""}</p>
         <button class="sv-go" data-act="start" ${mySeat < 0 ? "disabled" : ""}>開始遊戲</button>
         <p class="sv-help">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵（也能用滑鼠／手指拖曳）。攻擊全自動。升級時按 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> 選技能；倒下的隊友，站到他身邊 3 秒就能扶起來。</p>
       </div>`;
@@ -177,6 +188,7 @@ export function mountSv(root, { env, back }) {
   // ------------------------------------------------------------------ 升級選單
   function choiceInfo(c) {
     if (c.k === "lb") { const T = { dmg: ["力道", "傷害 +5%"], cd: ["迅疾", "冷卻 −3%"], area: ["廣袤", "技能範圍 +5%"], spd: ["輕靈", "移動速度 +3%"], hp: ["強身", "最大生命 +8%（並回復該量）"] }[c.id]; return { t: `凝練・${T[0]}`, d: T[1], tag: "技能與被動都練滿了，改為無上限的凝練", ic: "凝" }; }
+    if (c.k === "ar") { const A = ARCANA[c.id]; return { t: `秘卷・${A.n}`, d: A.d, tag: "整局有效", ic: iconImg("a_" + c.id, A.n) }; }
     if (c.k === "heal") return { t: "回復生命", d: "回復 30% 最大生命", tag: "", ic: "❤" };
     if (c.k === "w") { const W = WEAPONS[c.id]; const ic = wIcon(c.id, W.n), pr = PASSIVES[W.pair], own = me && me.pa && me.pa[W.pair] ? `（已有 Lv${me.pa[W.pair]}）` : "（還沒有）", pair = `進化搭配：被動「${pr.n}」${own} → ${W.evo}`; return c.lv === 1 ? { t: W.n, d: W.d, tag: "新技能", ic, pair } : { ic, pair, t: `${W.n}　Lv${c.lv}`, d: W.ups[c.lv - 2], tag: c.lv === 8 ? `滿級！搭配「${PASSIVES[W.pair].n}」開寶箱可進化` : "" }; }
     const P = PASSIVES[c.id]; const mine = (me && me.w) || [], ws = Object.keys(WEAPONS).filter((id) => WEAPONS[id].pair === c.id && CHARS[((team && team.players.find((u) => u.seat === seat)) || {}).ch || 0].wp.includes(id)), pair = ws.length ? "進化搭配：" + ws.map((id) => `${WEAPONS[id].n}${mine.some((w) => w[0] === id) ? "（已有）" : ""}`).join("、") : "沒有進化搭配（純強化）"; return { ic: pIcon(c.id, P.n), pair, t: `${P.n}　Lv${c.lv}`, d: P.d, tag: c.lv === 1 ? "新被動" : "" };
@@ -184,13 +196,16 @@ export function mountSv(root, { env, back }) {
   function renderChoices() {
     const key = me && me.choices ? JSON.stringify(me.choices) + "|" + me.rr + me.sk + me.bn : "";
     if (!key) {
-      if (me && me.pause) { const k = "wait" + me.waitN; if (k !== lastChoiceKey) { lastChoiceKey = k; lvEl.hidden = false; lvEl.innerHTML = `<div class="sv-lv-h"><b>全隊升級</b><span>你選好了，等待另外 ${me.waitN} 位俠客選擇……</span></div>`; } }
+      if (me && me.pause) { const k = "wait" + me.waitN; if (k !== lastChoiceKey) { lastChoiceKey = k; lvEl.hidden = false; lvEl.classList.remove("arc"); lvEl.innerHTML = `<div class="sv-lv-h"><b>${team && team.arc ? "秘卷" : "全隊升級"}</b><span>你選好了，等待另外 ${me.waitN} 位俠客選擇……</span></div>`; } }
       else { lvEl.hidden = true; lastChoiceKey = ""; }
       return;
     }
     if (key === lastChoiceKey) { const t = lvEl.querySelector(".sv-lv-t"); if (t) t.textContent = me.ctime; return; }
     lastChoiceKey = key; lvEl.hidden = false;
-    lvEl.innerHTML = `<div class="sv-lv-h"><b>全隊升級！</b><span>經驗全隊共用，大家選完才繼續。按 1／2／3／4 選擇　<em class="sv-lv-t">${me.ctime}</em> 秒後自動選第一個${me.pend > 1 ? `　（還有 ${me.pend - 1} 次）` : ""}</span></div><div class="sv-lv-c">${me.choices.map((c, i) => { const f = choiceInfo(c); return `<button data-i="${i}"><kbd>${i + 1}</kbd>${c.k === "w" || c.k === "p" ? `<span class="ban" data-ban="${i}" title="永久不再出現這個選項">封印 ×${me.bn}</span>` : ""}${f.ic && f.ic.startsWith("<") ? f.ic : `<span class="gi gi-f">${f.ic || ""}</span>`}<b>${f.t}</b><span>${f.d}</span>${f.pair ? `<small class="pair">${f.pair}</small>` : ""}${f.tag ? `<em>${f.tag}</em>` : ""}</button>`; }).join("")}</div><div class="sv-lv-ops"><button data-op="reroll" ${me.rr ? "" : "disabled"}>🔄 重抽 (R)　剩 ${me.rr}</button><button data-op="skip" ${me.sk ? "" : "disabled"}>⏭ 跳過 (X)　剩 ${me.sk}</button><span>卡片右上「封印」：這局永不再出現（剩 ${me.bn} 次）</span></div>`;
+    const arc = me.choices[0] && me.choices[0].k === "ar";
+    lvEl.classList.toggle("arc", arc);
+    lvEl.innerHTML = (arc ? `<div class="sv-lv-h"><b>秘卷現世</b><span>擊敗首領，每人從三卷秘卷中選一卷，效果持續整局。按 1／2／3 選擇　<em class="sv-lv-t">${me.ctime}</em> 秒後自動選第一個</span></div>`
+      : `<div class="sv-lv-h"><b>全隊升級！</b><span>經驗全隊共用，大家選完才繼續。按 1／2／3／4 選擇　<em class="sv-lv-t">${me.ctime}</em> 秒後自動選第一個${me.pend > 1 ? `　（還有 ${me.pend - 1} 次）` : ""}</span></div>`) + `<div class="sv-lv-c">${me.choices.map((c, i) => { const f = choiceInfo(c); return `<button data-i="${i}"><kbd>${i + 1}</kbd>${c.k === "w" || c.k === "p" ? `<span class="ban" data-ban="${i}" title="永久不再出現這個選項">封印 ×${me.bn}</span>` : ""}${f.ic && f.ic.startsWith("<") ? f.ic : `<span class="gi gi-f">${f.ic || ""}</span>`}<b>${f.t}</b><span>${f.d}</span>${f.pair ? `<small class="pair">${f.pair}</small>` : ""}${f.tag ? `<em>${f.tag}</em>` : ""}</button>`; }).join("")}</div><div class="sv-lv-ops"><button data-op="reroll" ${me.rr ? "" : "disabled"}>🔄 重抽 (R)　剩 ${me.rr}</button><button data-op="skip" ${me.sk ? "" : "disabled"}>⏭ 跳過 (X)　剩 ${me.sk}</button>${arc ? "" : `<span>卡片右上「封印」：這局永不再出現（剩 ${me.bn} 次）</span>`}</div>`;
   }
   function cx(op, i) { if (!me || !me.choices) return; if (op === "reroll" && !me.rr) return; if (op === "skip" && !me.sk) return; if (op === "ban" && !me.bn) return; sfx[op === "reroll" ? "reroll" : op === "skip" ? "skip" : "ban"](); send({ a: "cx", op, i }); }
   lvEl.addEventListener("click", (e) => {
@@ -208,7 +223,7 @@ export function mountSv(root, { env, back }) {
     if (me) {
       $(".sv-xp i").style.width = Math.min(100, (me.xp / me.need) * 100) + "%";
       $(".sv-xp b").textContent = `Lv ${me.lv}`;
-      $(".sv-kit").innerHTML = me.w.map((w) => `<span class="${w[2] ? "evo" : ""}">${w[2] ? "★" : ""}${w[2] ? WEAPONS[w[0]].evo : WEAPONS[w[0]].n}<i>${w[1]}</i></span>`).join("") + (me.rv ? `<span class="pa">復活<i>${me.rv}</i></span>` : "") + (me.lbn ? `<span class="pa">凝練<i>${me.lbn}</i></span>` : "") + Object.entries(me.pa).map(([k, v]) => `<span class="pa">${PASSIVES[k].n}<i>${v}</i></span>`).join("");
+      $(".sv-kit").innerHTML = me.w.map((w) => `<span class="${w[2] ? "evo" : ""}">${w[2] ? "★" : ""}${w[2] ? WEAPONS[w[0]].evo : WEAPONS[w[0]].n}<i>${w[1]}</i></span>`).join("") + (me.rv ? `<span class="pa">復活<i>${me.rv}</i></span>` : "") + (me.lbn ? `<span class="pa">凝練<i>${me.lbn}</i></span>` : "") + (me.ar || []).map((k) => `<span class="ar" title="${ARCANA[k].d}">卷・${ARCANA[k].n}</span>`).join("") + (me.rage ? `<span class="rage">戰意<i>${me.rage}</i></span>` : "") + Object.entries(me.pa).map(([k, v]) => `<span class="pa">${PASSIVES[k].n}<i>${v}</i></span>`).join("");
     }
     const ce = $(".sv-core");
     if (me && me.core) {
@@ -226,17 +241,32 @@ export function mountSv(root, { env, back }) {
       $(".sv-hpbar").classList.toggle("low", mp.hp / mp.maxhp < 0.3);
     }
     const dn = $(".sv-down");
+    const canLate = seat < 0 && lobby && lobby.seats.includes(null) && !sn.over;
+    $(".sv-latejoin").hidden = !canLate;
     dn.hidden = !((mp && mp.down && seat >= 0) || seat < 0);
-    if (!dn.hidden) dn.textContent = seat < 0 ? "旁觀中：這局已開始，結束後才能加入。點一下畫面可切換視角，右上角可離開" : sn.ps.every((p) => p.down || p.left) ? "全員倒下……" : "你倒下了。隊友站到你身邊 3 秒就能扶你起來";
+    if (!dn.hidden) dn.textContent = seat < 0 ? (canLate ? "旁觀中：按「加入戰局」以新角色加入，錯過的升級會自動補上。點一下畫面可切換視角" : "旁觀中：隊伍已滿，這局結束後才能加入。點一下畫面可切換視角，右上角可離開") : sn.ps.every((p) => p.down || p.left) ? "全員倒下……" : "你倒下了。隊友站到你身邊 3 秒就能扶你起來";
     if (team) {
       $(".sv-team").innerHTML = team.players.map((p) => { const s = sn.ps.find((q) => q.seat === p.seat); return `<div style="--c:${SEAT_COLORS[p.seat]}" class="${p.seat === seat ? "me" : ""}${s && s.down ? " dead" : ""}"><b>${esc(p.name)}</b><span>Lv${p.lv}${p.left ? " 離線" : s && s.down ? " 倒地" : ""}</span><div><i style="width:${s ? Math.max(0, (s.hp / s.maxhp) * 100) : 0}%"></i></div></div>`; }).join("");
       const bo = $(".sv-boss"); sfx.bossAlive(!!(team.boss && sn.nboss));
+      const ev = $(".sv-evt"), E = team.evt && EVENTS[team.evt.id];
+      ev.hidden = !E; if (E) ev.innerHTML = `<b class="${E.good ? "good" : "bad"}">${E.n}</b> ${team.evt.left} 秒`;
+      $(".sv-fog").hidden = !(E && E.id === 1); $(".sv-rain").hidden = !(E && E.id === 0);
       if (team.boss && sn.nboss) { bo.hidden = false; bo.querySelector("span").textContent = ET[team.boss.type].n; bo.querySelector("i").style.width = Math.max(0, team.boss.hp * 100) + "%"; } else bo.hidden = true;
     }
     $(".sv-mute").textContent = sfx.isMuted() ? "🔇" : "🔊";
   }
   $(".sv-mute").addEventListener("click", () => { sfx.unlock(); sfx.setMuted(!sfx.isMuted()); });
   $(".sv-leave").addEventListener("click", () => back());
+  const volEl = $(".sv-vol");
+  $(".sv-set").addEventListener("click", () => { volEl.hidden = !volEl.hidden; const v = sfx.getVol(); $("#sv-vm").value = Math.round(v.m * 100); $("#sv-vs").value = Math.round(v.s * 100); });
+  volEl.addEventListener("input", (e) => { sfx.unlock(); if (e.target.id === "sv-vm") sfx.setVol({ m: e.target.value / 100 }); else if (e.target.id === "sv-vs") { sfx.setVol({ s: e.target.value / 100 }); sfx.hit(); } });
+  const lateEl = $(".sv-latejoin");
+  lateEl.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const box = lateEl.querySelector(".sv-late-ch");
+    if (b.dataset.late === "open") { box.hidden = !box.hidden; box.innerHTML = CHARS.map((c, i) => `<button data-lc="${i}"><b>${c.n}</b><small>${WEAPONS[c.w].n}</small></button>`).join(""); }
+    else if (b.dataset.lc !== undefined) { send({ a: "late", c: +b.dataset.lc }); box.hidden = true; }
+  });
 
   // ------------------------------------------------------------------ 輸入
   const keys = new Set();
@@ -302,6 +332,15 @@ export function mountSv(root, { env, back }) {
         break;
       }
       case EV.SWARM: banner("蝠群來襲！", "boss"); sfx.swarm(); break;
+      case EV.EVENT: { const E = EVENTS[e.v]; if (E) { banner(E.n, E.good ? "evo" : "boss"); toast(E.d); E.good ? sfx.chest() : sfx.swarm(); } break; }
+      case EV.ITEM: {
+        const t = e.v >> 3, s = e.v & 7, I = ITEMS[t]; if (!I) break;
+        toast(`${pname(s)} 撿到${I.n}：${I.d}`);
+        if (t === 3) { shake = Math.max(shake, 14); fxs.push({ kind: "burst", x: e.x, y: e.y, R: 260, t: 0, life: 0.7 }); sfx.thunder(); }
+        else if (t === 4) { fxs.push({ kind: "bell", x: e.x, y: e.y, R: 240, t: 0, life: 0.8 }); sfx.chest(); }
+        else { fxs.push({ kind: "lv", x: e.x, y: e.y, t: 0, life: 0.8, seat: s }); sfx.level(); }
+        break;
+      }
       default: break;
     }
   }
@@ -340,6 +379,9 @@ export function mountSv(root, { env, back }) {
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     scale = ch / VH; vw = cw / scale; vh = VH;
     if (vw > MAXV) { scale = cw / MAXV; vw = MAXV; vh = ch / scale; }
+    if (Math.min(cw, ch) < 600) { scale = Math.sqrt((cw * ch) / (1000 * 560)); vw = cw / scale; vh = ch / scale; }   // 手機：直式、橫式都看到差不多大的範圍
+    root.querySelector(".sv").classList.toggle("sv-phone", Math.min(cw, ch) < 600);
+    root.querySelector(".sv").classList.toggle("sv-tall", ch > cw);
   }
   const ro = new ResizeObserver(resize); ro.observe(root); resize();
 

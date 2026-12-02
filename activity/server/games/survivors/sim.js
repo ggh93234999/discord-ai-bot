@@ -1,10 +1,10 @@
 // 水墨倖存者：伺服器端模擬（20Hz，權威）。怪物用 typed array + 空間格子，1000 隻怪一個 tick 約 1ms。
-import { AW, AH, WIN_AT, WEAPONS, PASSIVES, CHARS, ET, EV, WLIST, PLIST, needXp, orbitSwords } from "../../../shared/svdata.js";
+import { AW, AH, WIN_AT, WEAPONS, PASSIVES, CHARS, ET, EV, WLIST, PLIST, ARCANA, EVENTS, needXp, orbitSwords } from "../../../shared/svdata.js";
 
 export const DT = 0.05;
 export const MAXE = 1400;
 const MAXG = 600, MAXPJ = 500, MAXZ = 130, CELL = 64, GW = Math.ceil(AW / CELL), GH = Math.ceil(AH / CELL);
-const DIFF = { easy: { hp: 0.8, sp: 0.8 }, normal: { hp: 1, sp: 1 }, hard: { hp: 1.35, sp: 1.25 } };
+const DIFF = { easy: { hp: 0.5, sp: 0.85, n: 0.6, dmg: 0.5, rv: 2, drop: 3 }, normal: { hp: 1, sp: 1, n: 1, dmg: 1, rv: 1, drop: 1 }, hard: { hp: 1.35, sp: 1.25, n: 1.25, dmg: 1, rv: 1, drop: 1 } };
 const rnd = Math.random, PI2 = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -19,9 +19,9 @@ export function create(seats, diffName = "normal") {
     next: new Int32Array(MAXE), head: new Int32Array(GW * GH), qs: new Int32Array(MAXE),
     pj: [], eb: [], zones: [], rings: [], pk: [], ev: [], bosses: [],
     gx: new Float32Array(MAXG), gy: new Float32Array(MAXG), gv: new Uint16Array(MAXG), gs: new Int8Array(MAXG).fill(-1), gn: 0,
-    nextElite: 70, nextSwarm: 40, bossIdx: 0, kills: 0,
+    nextElite: 70, nextSwarm: 40, bossIdx: 0, kills: 0, arcPend: 0, evt: null, nextEvt: 100,
   };
-  for (const s of seats) S.ps.push(newPlayer(s.seat, s.name, s.ch));
+  for (const s of seats) { const p = newPlayer(s.seat, s.name, s.ch); p.rv = S.diff.rv; S.ps.push(p); }
   S.xpk = 1 + 0.3 * (S.ps.length - 1);
   return S;
 }
@@ -31,7 +31,7 @@ function newPlayer(seat, name, ch) {
   const p = {
     seat, name, ch, x: AW / 2 + (seat - 1.5) * 60, y: AH / 2, dx: 0, dy: 0, fx: 1, fy: 0, ack: 0,
     hp: 1, maxhp: 0, down: false, left: false, rev: 0, inv: 0, hurt: 0, lv: 1, xp: 0, pend: 0, choices: null, ctime: 0,
-    lb: { dmg: 0, cd: 0, area: 0, spd: 0, hp: 0 }, rv: 1, rr: 3, sk: 2, bn: 2, ban: [], combo: 0, comboT: 0, comboHi: 0, still: 0, med: false, kills: 0, dmg: 0, w: [{ id: c.w, lv: 1, cd: 0.3, evo: false, acc: 0 }], pa: {}, dirty: true,
+    lb: { dmg: 0, cd: 0, area: 0, spd: 0, hp: 0 }, arc: [], arT: 0, rageT: 0, rv: 1, rr: 3, sk: 2, bn: 2, ban: [], combo: 0, comboT: 0, comboHi: 0, still: 0, med: false, kills: 0, dmg: 0, w: [{ id: c.w, lv: 1, cd: 0.3, evo: false, acc: 0 }], pa: {}, dirty: true,
   };
   recalc(p);
   p.hp = p.maxhp; p.sh = p.shMax; p.shT = 0; p.buffT = 0; p.trT = 0;
@@ -40,19 +40,48 @@ function newPlayer(seat, name, ch) {
 
 function recalc(p) {
   const c = CHARS[p.ch], g = (k) => p.pa[k] || 0;
-  const t = c.tal || {}, L = p.lb || { dmg: 0, cd: 0, area: 0, spd: 0, hp: 0 };
-  p.mdmgB = 1 + 0.1 * g("pw") + (t.dmg || 0) + 0.05 * L.dmg; p.mdmg = p.mdmgB; p.marea = 1 + 0.1 * g("pa") + (t.area || 0) + 0.05 * L.area; p.mcd = Math.max(0.3, 1 - 0.08 * g("pc") - (t.cd || 0) - 0.03 * L.cd);
-  p.spd = c.sp * (1 + 0.08 * g("ps") + 0.04 * g("fb") + (t.spd || 0) + 0.03 * L.spd); p.armB = 1 - 0.08 * g("pd") - (t.arm || 0); p.arm = p.armB; p.mag = 70 * (1 + 0.3 * g("pm") + (t.mag || 0));
-  const mh = Math.round(c.hp * (1 + 0.15 * g("ph") + 0.08 * L.hp));
+  const t = c.tal || {}, L = p.lb || { dmg: 0, cd: 0, area: 0, spd: 0, hp: 0 }, A = (k) => (p.arc || []).includes(k);
+  p.mdmgB = 1 + 0.1 * g("pw") + (t.dmg || 0) + 0.05 * L.dmg; p.mdmg = p.mdmgB; p.marea = 1 + 0.1 * g("pa") + (t.area || 0) + 0.05 * L.area + (A("wx") ? 0.25 : 0); p.mcd = Math.max(0.3, 1 - 0.08 * g("pc") - (t.cd || 0) - 0.03 * L.cd - (A("sm") ? 0.15 : 0));
+  p.spd = c.sp * (1 + 0.08 * g("ps") + 0.04 * g("fb") + (t.spd || 0) + 0.03 * L.spd) * (A("sd") ? 1.2 : 1); p.armB = (1 - 0.08 * g("pd") - (t.arm || 0)) * (A("jz") ? 0.8 : 1); p.arm = p.armB; p.mag = 70 * (1 + 0.3 * g("pm") + (t.mag || 0)) * (A("sd") ? 1.5 : 1);
+  const mh = Math.round(c.hp * (1 + 0.15 * g("ph") + 0.08 * L.hp) * (A("tm") ? 1.3 : 1));
   if (p.maxhp && mh > p.maxhp) p.hp += mh - p.maxhp;
   p.maxhp = mh; p.regen = 0.25 * g("ph") + (t.regen || 0);
-  p.crit = 0.1 + 0.05 * g("cr"); p.critd = 1.8 + 0.2 * g("cd"); p.klife = 0.25 * g("jh") + (c.core && c.core.k === "blood" ? 0.35 + 0.3 * g("xn") + 0.6 * g("sj") : 0); p.fyx = Math.floor(g("fy") / 2) + (g("fy") ? 1 : 0);
+  p.xpm = A("jl") ? 1.25 : 1;
+  p.crit = 0.1 + 0.05 * g("cr") + (A("pj") ? 0.15 : 0); p.critd = 1.8 + 0.2 * g("cd") + (A("pj") ? 0.5 : 0); p.klife = (A("xy") ? 0.5 : 0) + 0.25 * g("jh") + (c.core && c.core.k === "blood" ? 0.35 + 0.3 * g("xn") + 0.6 * g("sj") : 0); p.fyx = Math.floor(g("fy") / 2) + (g("fy") ? 1 : 0);
   p.core = (c.core && c.core.k) || ""; p.cmax = 30 + 5 * g("jy"); p.cdur = 3 + 0.4 * g("jy"); p.cper = 0.01 + 0.003 * g("jy");
   p.shMax = 3 + g("sd"); p.shRegen = 6 - 0.8 * g("sd"); p.swd = 1 + 0.12 * g("gg"); p.jqx = 0.15 * g("jq");
   p.nmx = 1 + 0.15 * g("nm"); p.bfx = 1 + 0.12 * g("bf"); p.trLife = 2.4 + 0.5 * g("fb");
   p.dodge = 0.2 + 0.06 * g("qs"); p.ddx = 1 + 0.12 * g("dd"); p.lfx = Math.floor(g("lf") / 2) + (g("lf") ? 1 : 0);
   p.xnx = 1 + 0.2 * g("xn"); p.yhx = 1 + 0.12 * g("yh");
   p.medB = 0.3 + 0.1 * g("md"); p.medArm = 0.08 * g("dh"); p.medHeal = 0.005 * g("dh");
+}
+
+// 斷線的人回來：接回原本的角色
+export function rejoin(S, seat) {
+  const p = S.ps.find((q) => q.seat === seat);
+  if (!p) return null;
+  if (p.left) { p.left = false; if (p.leftUp) { p.down = false; p.inv = 3; p.rev = 0; } p.leftUp = false; p.dx = p.dy = 0; }
+  p.dirty = true;
+  return p;
+}
+// 遊戲開始後才加入：新角色出現在隊友身邊，自動補上之前錯過的升級
+export function addLate(S, seat, name, ch) {
+  if (S.ps.some((q) => q.seat === seat)) return null;
+  const p = newPlayer(seat, name, ch), mate = S.ps.find((q) => !q.down && !q.left) || S.ps[0];
+  if (mate) { p.x = clamp(mate.x + (Math.random() - 0.5) * 80, 16, AW - 16); p.y = clamp(mate.y + (Math.random() - 0.5) * 80, 16, AH - 16); }
+  p.rv = S.diff.rv; p.lv = S.lv; p.late = S.lv - 1;
+  for (let k = 1; k < S.lv; k++) {                                  // 錯過的每一級自動挑：優先升級手上的武器，其次被動
+    genChoices(p);
+    const want = k % 3 === 0 ? "p" : "w";
+    const c = p.choices.find((o) => o.k === want && o.lv > 1) || p.choices.find((o) => o.k === want) || p.choices[0];
+    applyChoice(p, c); recalc(p);
+  }
+  p.choices = null; recalc(p); p.hp = p.maxhp; p.inv = 3;
+  S.ps.push(p); S.ps.sort((a, b) => a.seat - b.seat);
+  S.xpk = 1 + 0.3 * (S.ps.filter((q) => !q.left).length - 1);
+  if (S.choosing) { if (S.arcRound) genArc(p); else genChoices(p); }
+  p.dirty = true;
+  return p;
 }
 
 // ------------------------------------------------------------------ 空間格子
@@ -158,9 +187,35 @@ function director(S) {
     for (let k = 0; k < cnt; k++) { const a = (PI2 * k) / cnt; spawnE(S, 1, clamp(p.x + Math.cos(a) * 600, 30, AW - 30), clamp(p.y + Math.sin(a) * 600, 30, AH - 30)); }
     pushEv(S, EV.SWARM, p.x, p.y, 0, true);
   }
-  const want = Math.min(1000, (8 + 0.07 * S.t + 0.0011 * S.t * S.t) * (0.65 + 0.35 * n) * S.diff.sp);
+  // 隨機事件：約每 2 分鐘一次，避開 Boss 登場前後 25 秒
+  if (S.evt && S.t >= S.evt.end) S.evt = null;
+  if (S.t >= S.nextEvt) {
+    S.nextEvt += 105 + rnd() * 30;
+    const nearBoss = [300, 600, 900].some((b) => Math.abs(S.t - b) < 25);
+    if (!nearBoss && !S.evt) startEvent(S, alive);
+  }
+  const fog = S.evt && S.evt.id === 1 ? 1.5 : 1;
+  const want = Math.min(1000, (8 + 0.07 * S.t + 0.0011 * S.t * S.t) * (0.65 + 0.35 * n) * S.diff.n * fog);
   let k = Math.min(18, Math.ceil((want - S.en) * 0.2));
-  while (k-- > 0) { const [x, y] = ringPos(alive[(rnd() * alive.length) | 0], 520, 700); if (spawnE(S, pickType(S.t), x, y) < 0) break; }
+  while (k-- > 0) { const [x, y] = ringPos(alive[(rnd() * alive.length) | 0], fog > 1 ? 380 : 520, fog > 1 ? 520 : 700); if (spawnE(S, pickType(S.t), x, y) < 0) break; }
+}
+
+function startEvent(S, alive) {
+  const pool = S.t < 200 ? [0, 2, 3] : [0, 1, 2, 3, 4];
+  let id = pool[(rnd() * pool.length) | 0];
+  if (id === S.lastEvt) id = pool[(pool.indexOf(id) + 1) % pool.length];
+  S.lastEvt = id;
+  const E = EVENTS[id], p = alive[(rnd() * alive.length) | 0];
+  S.evt = E.dur ? { id, end: S.t + E.dur } : null;
+  if (id === 2) {                                                   // 精英護送隊：每人一隻精英，外圍一圈小怪
+    const n = S.ps.filter((q) => !q.left).length, [cx, cy] = ringPos(p, 560, 640);
+    for (let k = 0; k < n + 1; k++) spawnE(S, eliteType(S.t + 120), clamp(cx + (k - n / 2) * 50, 30, AW - 30), cy);
+    for (let k = 0; k < 14; k++) { const a = (PI2 * k) / 14; spawnE(S, pickType(S.t), clamp(cx + Math.cos(a) * 110, 30, AW - 30), clamp(cy + Math.sin(a) * 110, 30, AH - 30)); }
+  } else if (id === 3) {                                            // 限時寶箱：放在離玩家 450～600 的地方
+    const [x, y] = ringPos(p, 450, 600);
+    S.pk.push({ x, y, type: 1, life: E.dur });
+  }
+  pushEv(S, EV.EVENT, p.x, p.y, id, true);
 }
 
 function stepEnemies(S, dt) {
@@ -177,7 +232,8 @@ function stepEnemies(S, dt) {
       if (d > 1300 && !T.boss) {                                   // 離太遠的怪：丟回玩家附近，保持壓力
         const [nx, ny] = ringPos(bp, 560, 640); S.ex[i] = nx; S.ey[i] = ny; continue;
       }
-      const sp = T.sp * S.diff.sp * (T.boss ? 1 : 1 + Math.min(0.5, (S.t / WIN_AT) * 0.4));
+      const ev = S.evt ? (S.evt.id === 0 ? 0.6 : S.evt.id === 4 ? 1.3 : 1) : 1;
+      const sp = T.sp * S.diff.sp * ev * (T.boss ? 1 : 1 + Math.min(0.5, (S.t / WIN_AT) * 0.4));
       const ux = (bp.x - x) / d, uy = (bp.y - y) / d;
       vx = ux * sp; vy = uy * sp;
       if (T.zig) { const z = Math.sin(S.t * 3 + S.ez[i]) * 0.7; vx += -uy * sp * z; vy += ux * sp * z; }
@@ -229,7 +285,7 @@ function hurtPlayer(S, p, d) {
     pushEv(S, EV.FX, p.x, p.y, packFx(4, 0, 8), true);
     return;
   }
-  p.hp -= d * p.arm; p.inv = 0.7; p.hurt = 0.25;
+  p.hp -= d * p.arm * S.diff.dmg; p.inv = 0.7; p.hurt = 0.25;
   if (p.hp <= 0 && p.rv > 0) {                                   // 復活：原地起身、震開周圍的怪、短暫無敵
     p.rv--; p.hp = p.maxhp * 0.5; p.inv = 2.5; p.dirty = true;
     aoe(S, p, p.x, p.y, 280, (30 + S.lv) * p.mdmg, 420, 3, 1.5);
@@ -267,19 +323,27 @@ function killE(S, i, p) {
   if (T.boss) {
     S.bosses.splice(S.bosses.indexOf(i), 1);
     S.pk.push({ x, y, type: 1, life: 1e9 });
-    addXp(S, null, 40 + type * 20 * Math.max(1, S.ps.filter((q) => !q.left).length) * 0.6);
     if (type === 8) { S.win = true; S.over = true; S.endAt = S.t + 2.5; }
+    else S.arcPend++;                                              // 前兩隻 Boss：全隊各選一卷秘卷
+    addXp(S, null, 40 + type * 20 * Math.max(1, S.ps.filter((q) => !q.left).length) * 0.6);
     return;
   }
-  if (T.elite) { S.pk.push({ x, y, type: 1, life: 1e9 }); }
+  if (T.elite) { S.pk.push({ x, y, type: 1, life: 1e9 }); if (rnd() < 0.3) dropItem(S, x + 24, y); }
   else {
     const r = rnd();
     // 補品、磁鐵的掉率隨時間遞減：開局約原本的一半，每 90 秒減半，後期壓到原本的 1/100
-    const f = Math.max(0.01, 0.5 * Math.pow(0.5, S.t / 90));
+    const f = Math.max(0.01, 0.5 * Math.pow(0.5, S.t / 90)) * S.diff.drop;
     if (r < 0.006 * f) S.pk.push({ x, y, type: 0, life: 60 });
     else if (r < 0.0095 * f) S.pk.push({ x, y, type: 2, life: 60 });
+    else if (r > 1 - 0.0012) dropItem(S, x, y);
   }
   dropGem(S, x, y, T.xp, p);
+}
+// 特殊拾取物：清屏符(3)、定身鐘(4)、戰意丹(5)，同一種場上最多 1 個
+function dropItem(S, x, y) {
+  const free = [3, 4, 5].filter((t) => !S.pk.some((o) => o.type === t));
+  if (!free.length) return;
+  S.pk.push({ x, y, type: free[(rnd() * free.length) | 0], life: 45 });
 }
 function dropGem(S, x, y, v, p) {
   if (S.gn >= MAXG) { addXp(S, p, v); return; }
@@ -295,8 +359,19 @@ function addXp(S, p, v) {
     for (const q of S.ps) if (!q.left) { q.lv = S.lv; if (!q.down) q.hp = Math.min(q.maxhp, q.hp + q.maxhp * 0.02); }
     pushEv(S, EV.LEVEL, p ? p.x : 0, p ? p.y : 0, p ? p.seat : 0, true);
   }
-  if (S.pend > 0 && !S.choosing && !S.over) startRound(S);
+  nextRound(S);
   for (const q of S.ps) q.dirty = true;
+}
+function nextRound(S) {
+  if (S.choosing || S.over) return;
+  if (S.arcPend > 0) { S.arcPend--; S.choosing = true; S.arcRound = true; for (const q of S.ps) if (!q.left) { genArc(q); q.dx = q.dy = 0; } return; }
+  S.arcRound = false;
+  if (S.pend > 0) startRound(S);
+}
+function genArc(p) {
+  const ids = Object.keys(ARCANA).filter((k) => !p.arc.includes(k)), out = [];
+  while (out.length < 3 && ids.length) out.push({ k: "ar", id: ids.splice((rnd() * ids.length) | 0, 1)[0] });
+  p.choices = out.length ? out : [{ k: "heal" }]; p.ctime = 30; p.dirty = true;
 }
 function startRound(S) {
   S.pend--; S.choosing = true;
@@ -306,10 +381,10 @@ function checkRound(S) {
   if (!S.choosing) return;
   if (S.ps.some((q) => !q.left && q.choices)) return;
   S.choosing = false;
-  if (S.pend > 0) startRound(S);
+  nextRound(S);
   for (const q of S.ps) q.dirty = true;
 }
-const LIMIT_BREAK = false;                                      // 滿級後的「凝練」獎勵（先關閉）
+const LIMIT_BREAK = true;                                       // 滿級後的「凝練」獎勵
 function genChoices(p) {
   const wp = [], pp = [], wn = p.w.length, pn = Object.keys(p.pa).length, bn = p.ban || [];
   for (const w of p.w) if (w.lv < 8 && !bn.includes(w.id)) wp.push({ k: "w", id: w.id, lv: w.lv + 1 });
@@ -333,7 +408,9 @@ function genChoices(p) {
 // 升級時的重抽／跳過／封印
 export function choiceOp(S, p, op, i) {
   if (!p.choices) return;
-  if (op === "reroll" && p.rr > 0) { p.rr--; genChoices(p); }
+  const arc = p.choices[0] && p.choices[0].k === "ar";
+  if (op === "reroll" && p.rr > 0) { p.rr--; if (arc) genArc(p); else genChoices(p); }
+  else if (op === "ban" && arc) return;
   else if (op === "ban" && p.bn > 0) {
     const c = p.choices[i];
     if (c && (c.k === "w" || c.k === "p")) { p.bn--; (p.ban = p.ban || []).push(c.id); genChoices(p); }
@@ -351,6 +428,7 @@ export function pick(S, p, i) {
 function applyChoice(p, c) {
   if (c.k === "w") { const w = p.w.find((x) => x.id === c.id); if (w) w.lv = c.lv; else p.w.push({ id: c.id, lv: 1, cd: 0.3, evo: false, acc: 0 }); }
   else if (c.k === "p") p.pa[c.id] = c.lv;
+  else if (c.k === "ar") { if (!p.arc.includes(c.id)) p.arc.push(c.id); if (c.id === "tm") p.rv++; }
   else if (c.k === "lb") { p.lb[c.id]++; if (c.id === "hp") { const o = p.maxhp; recalc(p); p.hp += p.maxhp - o; } }
   else p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.3);
 }
@@ -377,7 +455,7 @@ function stepWeapons(S, p, dt0) {
       case "kn": {
         if ((w.cd -= dt) > 0) break;
         w.cd = (evo ? 0.6 : Math.max(0.45, 1 - 0.05 * lv)) * p.mcd;
-        const n = evo ? 14 : 3 + Math.floor((lv - 1) / 2), base = aimAng(S, p), dm = (9 + 3 * lv) * p.mdmg * (evo ? 1.4 : 1), pr = evo ? 2 : lv >= 5 ? 1 : 0;
+        const n = evo ? 14 : 3 + Math.floor((lv - 1) / 2), base = aimAng(S, p), dm = (10 + 3.5 * lv) * p.mdmg * (evo ? 1.4 : 1), pr = evo ? 3 : lv >= 7 ? 3 : lv >= 5 ? 2 : lv >= 3 ? 1 : 0;
         if (evo) for (let k = 0; k < n; k++) addPj(S, p, (PI2 * k) / n + w.acc, 680, dm, pr, 3, 0.9);
         else for (let k = 0; k < n; k++) addPj(S, p, base + (k - (n - 1) / 2) * (0.7 / Math.max(1, n - 1)), 680, dm, pr, 2, 0.9);
         w.acc += 0.2;
@@ -419,8 +497,8 @@ function stepWeapons(S, p, dt0) {
             for (let k = 0; k < m; k++) { const e = S.qs[k]; const dx = S.ex[e] - p.x, dy = S.ey[e] - p.y, d = Math.hypot(dx, dy) || 1; hit(S, e, dm, p, dx / d, dy / d, 40); }
           }
         } else if ((w.cd -= dt) <= 0) {
-          w.cd = Math.max(1.6, 2.8 - 0.1 * lv) * p.mcd;
-          if (S.rings.length < 30) S.rings.push({ x: p.x, y: p.y, t: 0, dur: 0.65, max: (150 + 16 * lv) * p.marea, dmg: (16 + 6 * lv) * p.mdmg, p, hit: new Set() });
+          w.cd = Math.max(1.3, 2.4 - 0.1 * lv) * p.mcd;
+          if (S.rings.length < 30) S.rings.push({ x: p.x, y: p.y, t: 0, dur: 0.65, max: (150 + 16 * lv) * p.marea, dmg: (18 + 6.5 * lv) * p.mdmg, p, hit: new Set() });
         }
         break;
       }
@@ -872,7 +950,7 @@ function stepGems(S, dt) {
     if (!tp) continue;
     const dx = tp.x - S.gx[k], dy = tp.y - S.gy[k], d = Math.hypot(dx, dy) || 1, sp = 420 * dt;
     if (d < 18 + sp) {
-      addXp(S, tp, S.gv[k]);
+      addXp(S, tp, S.gv[k] * (tp.xpm || 1));
       const l = --S.gn;
       S.gx[k] = S.gx[l]; S.gy[k] = S.gy[l]; S.gv[k] = S.gv[l]; S.gs[k] = S.gs[l];
     } else { S.gx[k] += (dx / d) * sp; S.gy[k] += (dy / d) * sp; }
@@ -889,10 +967,24 @@ function stepGems(S, dt) {
     if (got) {
       if (o.type === 0) { got.hp = Math.min(got.maxhp, got.hp + got.maxhp * 0.2); pushEv(S, EV.HEAL, got.x, got.y, got.seat, true); }
       else if (o.type === 2) { for (let g = 0; g < S.gn; g++) S.gs[g] = got.seat; for (const o2 of S.pk) if (o2.type !== 2) o2.pull = got.seat; pushEv(S, EV.MAGNET, got.x, got.y, got.seat, true); }
+      else if (o.type >= 3) useItem(S, got, o.type);
       else openChest(S, got);
       S.pk.splice(k, 1);
     } else if (o.life <= 0) S.pk.splice(k, 1);
   }
+}
+function useItem(S, p, type) {
+  if (type === 3) {                                                // 清屏符：畫面內（約 900×560）的一般怪全滅，精英與 Boss 受重傷
+    for (let i = 0; i < S.ehw; i++) {
+      if (!S.ea[i] || Math.abs(S.ex[i] - p.x) > 900 || Math.abs(S.ey[i] - p.y) > 560) continue;
+      const T = ET[S.et[i]];
+      if (T.boss) hit(S, i, S.emax[i] * 0.08, p, 0, 0, 0); else if (T.elite) hit(S, i, S.emax[i] * 0.5, p, 0, 0, 0); else killE(S, i, p);
+    }
+  } else if (type === 4) {                                         // 定身鐘：全場定身
+    for (let i = 0; i < S.ehw; i++) if (S.ea[i]) S.stun[i] = Math.max(S.stun[i], ET[S.et[i]].boss ? 2 : 6);
+  } else if (type === 5) p.rageT = 12;
+  pushEv(S, EV.ITEM, p.x, p.y, type * 8 + p.seat, true);
+  p.dirty = true;
 }
 function openChest(S, p) {
   const w = p.w.find((x) => x.lv >= 8 && !x.evo && (p.pa[WEAPONS[x.id].pair] || 0) >= 1);
@@ -904,7 +996,7 @@ function openChest(S, p) {
 // ------------------------------------------------------------------ 玩家與整體
 function stepPlayers(S, dt) {
   for (const p of S.ps) {
-    if (p.left) { p.down = true; continue; }
+    if (p.left) { if (!p.down) p.leftUp = true; p.down = true; continue; }
     if (p.inv > 0) p.inv -= dt;
     if (p.hurt > 0) p.hurt -= dt;
     if (p.down) {                                                  // 倒地：隊友靠近扶起來
@@ -942,6 +1034,8 @@ function stepPlayers(S, dt) {
       }
     }
     if (p.buffT > 0) { p.buffT -= dt; mul *= 1 + p.jqx; }
+    if (p.rageT > 0) { p.rageT -= dt; mul *= 1.6; }
+    if (p.arc.includes("yj") && (p.arT += dt) >= 4) { p.arT = 0; aoe(S, p, p.x, p.y, 190 * p.marea, (24 + 2.2 * S.lv) * p.mdmgB * mul, 220, 8); }
     p.mdmg = p.mdmgB * mul;
   }
 }

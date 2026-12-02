@@ -28,10 +28,22 @@ export function handleSv(ws, m) {
     const r = getRoom(String(m.room || "default").slice(0, 80));
     ws.sv = r; r.clients.add(ws); r.emptySince = null;
     const name = String(m.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 12);
-    const i = r.phase === "lobby" ? r.seats.indexOf(null) : -1;
-    if (i >= 0) r.seats[i] = { ws, name: name || `俠客${i + 1}`, ch: i % CHARS.length, dx: 0, dy: 0, seq: 0 };
-    ws.svName = name;
+    // 身分：有 Discord 登入就用使用者 id，否則用瀏覽器自己產生的 id；用來斷線重連接回原本的座位
+    const key = ws.svUid ? "u:" + ws.svUid : m.cid ? "c:" + String(m.cid).slice(0, 40) : null;
+    ws.svName = name; ws.svKey = key;
+    const old = key ? r.seats.findIndex((s) => s && s.key === key) : -1;
+    if (old >= 0) {
+      const prev = r.seats[old].ws;
+      r.seats[old].ws = ws;
+      if (prev !== ws && prev.readyState === 1) send(prev, { a: "kicked" });
+      if (r.phase === "play" && r.sim) { const p = SIM.rejoin(r.sim, old); if (p) sendMe(r, p); }
+    } else {
+      const i = r.phase === "lobby" ? r.seats.indexOf(null) : -1;
+      if (i >= 0) r.seats[i] = { ws, key, name: name || `俠客${i + 1}`, ch: i % CHARS.length, dx: 0, dy: 0, seq: 0 };
+    }
     broadcastRoom(r);
+    if (r.phase === "play" && r.sim) send(ws, teamInfo(r.sim));
+    if (r.phase === "over" && r.result) send(ws, r.result);
     return;
   }
   const r = ws.sv;
@@ -46,6 +58,15 @@ export function handleSv(ws, m) {
     if (l > 1) { x /= l; y /= l; }
     p.dx = x; p.dy = y;
     p.ack = Number(m.s) & 0xffff;
+  } else if (m.a === "late") {                                  // 遊戲中途加入：有空位就以新角色加入
+    if (seat >= 0 || r.phase !== "play" || !r.sim || r.sim.over) return;
+    const c = Number(m.c), i = r.seats.indexOf(null);
+    if (i < 0 || !Number.isInteger(c) || c < 0 || c >= CHARS.length) return;
+    const name = ws.svName || `俠客${i + 1}`;
+    r.seats[i] = { ws, key: ws.svKey, name, ch: c, dx: 0, dy: 0, seq: 0 };
+    const p = SIM.addLate(r.sim, i, name, c);
+    broadcastRoom(r);
+    if (p) { sendMe(r, p); const info = teamInfo(r.sim); for (const w of r.clients) send(w, info); }
   } else if (m.a === "char") {
     if (seat < 0 || r.phase !== "lobby") return;
     const c = Number(m.c);
@@ -71,7 +92,7 @@ export function handleSv(ws, m) {
     if (seat < 0 || r.phase !== "over") return;
     r.phase = "lobby"; r.sim = null; r.result = null;
     for (let i = 0; i < SEATS; i++) if (r.seats[i] && r.seats[i].ws.readyState !== 1) r.seats[i] = null;
-    for (const w of r.clients) if (seatOf(r, w) < 0) { const k = r.seats.indexOf(null); if (k >= 0) r.seats[k] = { ws: w, name: w.svName || `俠客${k + 1}`, ch: k % CHARS.length }; }
+    for (const w of r.clients) if (seatOf(r, w) < 0) { const k = r.seats.indexOf(null); if (k >= 0) r.seats[k] = { ws: w, key: w.svKey, name: w.svName || `俠客${k + 1}`, ch: k % CHARS.length }; }
     broadcastRoom(r);
   }
 }
@@ -84,7 +105,7 @@ export function svClose(ws) {
   if (i >= 0) {
     r.seats[i] = r.phase === "lobby" ? null : r.seats[i];
     if (r.phase === "lobby") r.seats[i] = null;
-    else if (r.sim) { const p = r.sim.ps.find((x) => x.seat === i); if (p) { p.left = true; p.down = true; p.dx = p.dy = 0; } }
+    else if (r.sim) { const p = r.sim.ps.find((x) => x.seat === i); if (p) { p.leftUp = !p.down; p.left = true; p.down = true; p.dx = p.dy = 0; p.choices = null; } }
   }
   if (r.clients.size === 0) r.emptySince = Date.now();
   broadcastRoom(r);
@@ -107,26 +128,26 @@ function sendMe(r, p) {
   if (!s) return;
   const S = r.sim, waitN = S && S.choosing && !p.choices ? S.ps.filter((q) => !q.left && q.choices).length : 0;
   send(s.ws, { a: "me", lv: S ? S.lv : p.lv, xp: S ? S.xp : p.xp, need: S ? SIM.needT(S) : needXp(p.lv), pause: !!(S && S.choosing), waitN, spd: p.spd, area: p.marea,
-    core: coreInfo(p), rv: p.rv, rr: p.rr, sk: p.sk, bn: p.bn, lbn: p.lb ? p.lb.dmg + p.lb.cd + p.lb.area + p.lb.spd + p.lb.hp : 0,
+    core: coreInfo(p), ar: p.arc, rage: p.rageT > 0 ? Math.ceil(p.rageT) : 0, late: p.late || 0, rv: p.rv, rr: p.rr, sk: p.sk, bn: p.bn, lbn: p.lb ? p.lb.dmg + p.lb.cd + p.lb.area + p.lb.spd + p.lb.hp : 0,
     choices: p.choices, ctime: p.choices ? Math.ceil(p.ctime) : 0, pend: (S ? S.pend : 0) + (p.choices ? 1 : 0),
     w: p.w.map((w) => [w.id, w.lv, w.evo ? 1 : 0]), pa: p.pa });
   p.dirty = false;
 }
 
 function teamInfo(S) {
-  return { a: "team", tm: Math.round(S.t), boss: S.bosses.length ? { type: S.et[S.bosses[0]], hp: S.ehp[S.bosses[0]] / S.emax[S.bosses[0]] } : null,
+  return { a: "team", tm: Math.round(S.t), evt: S.evt ? { id: S.evt.id, left: Math.max(0, Math.ceil(S.evt.end - S.t)) } : null, arc: !!S.arcRound, boss: S.bosses.length ? { type: S.et[S.bosses[0]], hp: S.ehp[S.bosses[0]] / S.emax[S.bosses[0]] } : null,
     players: S.ps.map((p) => ({ seat: p.seat, name: p.name, ch: p.ch, lv: p.lv, kills: p.kills, left: p.left, area: p.marea, w: p.w.map((w) => [w.id, w.lv, w.evo ? 1 : 0]) })) };
 }
 
 // 二進位快照。視野以 (cx, cy) 為中心。格式見 client 的 decode()。
 function encode(S, cx, cy, ack) {
-  const HW = 860, HH = 520, ids = [], gs = [], pjs = [], ebs = [], pks = [], evs = [];
+  const HW = 860, HH = 620, ids = [], gs = [], pjs = [], ebs = [], pks = [], evs = [];
   for (let i = 0; i < S.ehw; i++) if (S.ea[i] && Math.abs(S.ex[i] - cx) < HW && Math.abs(S.ey[i] - cy) < HH) ids.push(i);
   for (let k = 0; k < S.gn; k++) if (Math.abs(S.gx[k] - cx) < HW && Math.abs(S.gy[k] - cy) < HH) gs.push(k);
   for (const b of S.pj) if (Math.abs(b.x - cx) < HW && Math.abs(b.y - cy) < HH) pjs.push(b);
   for (const b of S.eb) if (Math.abs(b.x - cx) < HW && Math.abs(b.y - cy) < HH) ebs.push(b);
   for (const o of S.pk) pks.push(o);
-  for (const e of S.ev) if ((e[0] >= 5 && e[0] <= 13) || (Math.abs(e[1] - cx) < HW && Math.abs(e[2] - cy) < HH)) evs.push(e);
+  for (const e of S.ev) if ((e[0] >= 5 && e[0] !== 14) || (Math.abs(e[1] - cx) < HW && Math.abs(e[2] - cy) < HH)) evs.push(e);
   const zs = S.zones.filter((z) => Math.abs(z.x - cx) < HW + z.r && Math.abs(z.y - cy) < HH + z.r);
   const rs = S.rings;
   const size = 16 + S.ps.length * 15 + 2 + ids.length * 9 + 2 + gs.length * 5 + 2 + pjs.length * 6 + 2 + ebs.length * 6 + 1 + zs.length * 7 + 1 + rs.length * 8 + 1 + pks.length * 5 + 1 + Math.min(250, evs.length) * 7;
