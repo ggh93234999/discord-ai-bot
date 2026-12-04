@@ -270,3 +270,8 @@
 .sv-phone:not(.sv-tall) .sv-toasts{top:56px;bottom:auto;left:auto;right:8px;align-items:flex-end}
 .sv-row>.sv-go{background:var(--seal);color:#f6efe0}
 .sv:has(.sv-over:not([hidden])) .sv-btns{display:none}
+.sv-auth{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0 0;font-size:13px;color:#5a4f3a}
+.sv-auth.on{color:#2f6b45}
+.sv-auth button{padding:6px 14px;font:inherit;background:#5865f2;color:#fff;border:2px solid var(--ink);cursor:pointer}
+.sv-auth button:disabled{opacity:.6;cursor:default}
+.sv-phone .sv-auth{font-size:12px;gap:6px}

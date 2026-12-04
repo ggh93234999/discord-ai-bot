@@ -354,7 +354,7 @@ wss.on("connection", (ws, req) => {
     if (m.t === "gboard") { handleGachaBoard(ws, m); return; }
     if (m.t === "gc") { handleGacha(ws, m).catch((e) => console.log("卡冊錯誤", e && e.message)); return; }
     if (m.t === "mo") { handleMmo(ws, m).catch((e) => console.log("江湖錯誤", e && e.stack)); return; }
-    if (m.t === "sv") { if (m.a === "join" && m.token && !ws.svUid) { const s = getSession(m.token); if (s) ws.svUid = s.uid; } handleSv(ws, m); return; }
+    if (m.t === "sv") { if ((m.a === "join" || m.a === "auth") && m.token) { const s = getSession(m.token); if (s) { ws.svUid = s.uid; ws.svAuthName = s.name; } } handleSv(ws, m); return; }
     if (m.t === "fm") { handleFarm(ws, m).catch((e) => console.log("農場錯誤", e && e.message)); return; }
     if (m.t === "clist") { send(ws, { t: "clist", rooms: [...listRooms(), ...listBoardRooms()] }); return; }     // 旁觀大廳：賭場／牌桌＋棋類
     if (typeof m.t === "string" && /^(cjoin|cmode|creset|cplay|cbj|cstone|chorse|clist|clogq|fget|fforge|fsell|fboard)$/.test(m.t)) { handleCasino(ws, m); return; }

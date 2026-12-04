@@ -7,6 +7,7 @@ import * as D from "./svdraw.js";
 import { art } from "../mmo/art.js";
 import { sfx } from "./svsfx.js";
 import { openGuide } from "./guide.js";
+import { ensureSession } from "../wager.js";
 import { wIcon, pIcon, iconImg } from "./svicons.js";
 
 const VH = 720, MAXV = 1700, DELAY = 100;
@@ -96,7 +97,7 @@ export function mountSv(root, { env, back }) {
   function connect() {
     ws = new WebSocket(wsUrl(env.inDiscord));
     ws.binaryType = "arraybuffer";
-    ws.onopen = () => { retry = 0; connEl.hidden = true; send({ a: "join", room: env.instanceId, name: (env.session && env.session.name) || "", token: (env.session && env.session.token) || "", cid: clientId() }); };
+    ws.onopen = () => { retry = 0; connEl.hidden = true; send({ a: "join", room: env.instanceId, name: myName(), token: (env.session && env.session.token) || "", cid: clientId() }); };
     ws.onmessage = (e) => {
       if (typeof e.data === "string") { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === "sv") onMsg(m); }
       else onSnap(e.data);
@@ -104,11 +105,28 @@ export function mountSv(root, { env, back }) {
     ws.onclose = () => { if (closed) return; connEl.hidden = false; connEl.textContent = "連線中斷，重新連線…"; setTimeout(connect, Math.min(5000, 700 * ++retry)); };
     ws.onerror = () => {};
   }
+  // 名稱：選單填的名稱優先，其次 Discord 名稱
+  function myName() { let n = ""; try { n = localStorage.getItem("pokername") || ""; } catch {} return n || (env.session && env.session.name) || ""; }
+  let authNote = "", loggingIn = false;
+  async function login() {
+    if (loggingIn) return; loggingIn = true;
+    try {
+      await ensureSession(env, (t) => { authNote = t; if (phase === "lobby") renderLobby(); });
+      authNote = ""; send({ a: "auth", token: env.session.token, name: myName() });
+    } catch (e) { authNote = (e && (e.message || e.code)) ? "登入沒有完成：" + (e.message || e.code) : "登入沒有完成"; }
+    loggingIn = false; if (phase === "lobby") renderLobby();
+  }
+  function authRow() {
+    if (env.session) return `<p class="sv-auth on">✓ 已用 Discord 登入（${esc(env.session.name || "")}）：斷線、換裝置或重開 Activity 都能接回同一個角色</p>`;
+    if (!env.inDiscord || !env.sdk) return `<p class="sv-auth">在 Discord 裡開啟才能用 Discord 登入；沒登入也能玩，只是換裝置就接不回角色</p>`;
+    return `<p class="sv-auth"><button data-act="login" ${loggingIn ? "disabled" : ""}>用 Discord 登入</button><span>${esc(authNote || "登入後，斷線、換裝置或重開 Activity 都能接回同一個角色；不登入也能玩")}</span></p>`;
+  }
   function clientId() {
     let id = ""; try { id = localStorage.getItem("sv_cid") || ""; if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("sv_cid", id); } } catch { id = "t" + Math.random().toString(36).slice(2); }
     return id;
   }
   function onMsg(m) {
+    if (m.a === "authed") { if (!m.ok) { env.session = null; authNote = "登入已失效，請再登入一次"; } if (phase === "lobby") renderLobby(); return; }
     if (m.a === "kicked") { toast("你在別的視窗進入了這一局，這裡改為旁觀"); return; }
     if (m.a === "room") {
       lobby = m; seat = m.you; const was = phase; phase = m.phase;
@@ -156,6 +174,7 @@ export function mountSv(root, { env, back }) {
         <h1>水墨倖存者</h1>
         <p class="sv-sub">墨染江湖，妖潮四起。與同伴撐過十五分鐘，擊敗最後的墨魔。經驗與等級全隊共用，升級時全員暫停選技能。</p>
         <div class="sv-seats"><h3>同行俠客</h3><ul>${seats}</ul>${lobby.watchers ? `<small>另有 ${lobby.watchers} 人旁觀</small>` : ""}</div>
+        ${authRow()}
         <h3>選擇角色${mySeat < 0 ? "（旁觀中，無法選角）" : ""}</h3>
         <div class="sv-chars">${chars}</div>
         <div class="sv-det"><b>${sel.n}</b>　天賦「${sel.tal.n}」：${sel.tal.d}<br>${sel.core ? `核心機制「${sel.core.n}」：${sel.core.d}<br>` : ""}可學武器：${sel.wp.map((id) => WEAPONS[id].n).join("、")}<br>可學被動：${sel.pp.map((id) => PASSIVES[id].n).join("、")}</div>
@@ -175,6 +194,7 @@ export function mountSv(root, { env, back }) {
     else if (b.dataset.act === "start") send({ a: "start" });
     else if (b.dataset.act === "back") back();
     else if (b.dataset.act === "guide") { openGuide(guideEl); }
+    else if (b.dataset.act === "login") login();
   });
   function showOver(m) {
     overEl.hidden = false; lvEl.hidden = true; sfx.jingle(m.win ? "win" : "lose");

@@ -27,7 +27,7 @@ export function handleSv(ws, m) {
     if (ws.sv) return;
     const r = getRoom(String(m.room || "default").slice(0, 80));
     ws.sv = r; r.clients.add(ws); r.emptySince = null;
-    const name = String(m.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 12);
+    const name = String(m.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 12) || String(ws.svAuthName || "").slice(0, 12);
     // 身分：有 Discord 登入就用使用者 id，否則用瀏覽器自己產生的 id；用來斷線重連接回原本的座位
     const key = ws.svUid ? "u:" + ws.svUid : m.cid ? "c:" + String(m.cid).slice(0, 40) : null;
     ws.svName = name; ws.svKey = key;
@@ -58,6 +58,17 @@ export function handleSv(ws, m) {
     if (l > 1) { x /= l; y /= l; }
     p.dx = x; p.dy = y;
     p.ack = Number(m.s) & 0xffff;
+  } else if (m.a === "auth") {                                  // 進來之後才用 Discord 登入：把座位綁到帳號上
+    if (!ws.svUid) { send(ws, { a: "authed", ok: false }); return; }
+    const key = "u:" + ws.svUid, nm = String(m.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 12) || String(ws.svAuthName || "").slice(0, 12);
+    ws.svKey = key; if (nm) ws.svName = nm;
+    if (seat >= 0) {
+      const s = r.seats[seat]; s.key = key;
+      if (nm) { s.name = nm; const p = r.sim && r.sim.ps.find((x) => x.seat === seat); if (p) p.name = nm; }
+    }
+    send(ws, { a: "authed", ok: true });
+    broadcastRoom(r);
+    if (r.phase === "play" && r.sim) { const info = teamInfo(r.sim); for (const w of r.clients) send(w, info); }
   } else if (m.a === "late") {                                  // 遊戲中途加入：有空位就以新角色加入
     if (seat >= 0 || r.phase !== "play" || !r.sim || r.sim.over) return;
     const c = Number(m.c), i = r.seats.indexOf(null);
