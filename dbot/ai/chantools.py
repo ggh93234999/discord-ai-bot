@@ -54,7 +54,7 @@ SHORT = {
     "almanac": "擇日、農民曆", "bot_wallet": "查bot餘額", "bot_pay": "bot轉錢給成員", "transfer_log": "轉帳紀錄、欠款", "bot_collect": "收還款",
     "announce": "發公告（可標身分組，不能@everyone）", "mention_members": "標記成員", "pc_build": "配電腦、零件價格", "member_status": "成員線上／玩什麼",
     "music": "放歌、點歌", "music_status": "查播放狀態", "create_channel": "開頻道", "archive_channel": "封存頻道", "edit_channel": "改頻道名／搬分類",
-    "set_voice_status": "語音頻道狀態", "draw_image": "畫新圖", "edit_image": "改圖", "make_sound": "生成音效", "make_video": "生成短影片",
+    "set_voice_status": "語音頻道狀態", "draw_image": "畫新圖", "edit_image": "改圖", "make_sound": "生成音效", "make_video": "生成短影片", "make_3d": "圖片轉3D模型", "youtube_transcript": "YouTube 影片逐字稿",
 }
 
 

@@ -3,6 +3,9 @@
 from dbot.ai import imagegen
 from dbot.ai import sfxgen
 from dbot.ai import videogen
+from dbot.ai import model3d
+from dbot.ai import yttranscript
+import io
 from discord import app_commands
 import discord
 import re
@@ -181,3 +184,78 @@ def register(client):
         res = await videogen.submit(client.http_session, {"prompt": prompt, "seconds": 秒數}, interaction.user.id,
                                     imagegen.say_for_interaction(interaction), 內容, img)
         await interaction.followup.send(res + (f"\n（英文描述：{prompt}）" if prompt != 內容 and "排進" in res else ""))
+
+
+    async def _to_english_3d(text: str) -> str:
+        if not _CJK_RE.search(text):
+            return text
+        try:
+            reply = await call_model([
+                {"role": "system", "content": ("You translate a request for a 3D object into one short, concrete English description of a single subject for a text-to-3D model "
+                                               "(subject, colors, clothing or details; no background), e.g. 'a cute orange cat wearing a tiny blue hat'. "
+                                               "Output only the English description, no quotes, no explanation.")},
+                {"role": "user", "content": text}], use_tools=False, max_tokens=100)
+            out = clean_text(reply.get("content")).strip().strip('"“”')
+            return out if out and not _CJK_RE.search(out) else text
+        except Exception as e:
+            log.warning("3D 描述翻譯失敗：%r", e)
+            return text
+
+
+    @client.tree.command(name="3d", description="把圖片或一段文字變成有貼圖的 3D 模型：貼出 360° 轉圈 GIF 和三視角預覽圖（圖約 2～10 分鐘，文字約 15 分鐘）")
+    @app_commands.describe(圖片="圖轉 3D：主體單一、背景乾淨最好（背景會自動去除）", 文字="文字轉 3D：描述一個單一主體（中英文都可以，不用寫背景）；有附圖就不用寫", 風格="只對圖片有效：高面數貼圖（預設）／Low Poly")
+    @app_commands.choices(風格=[app_commands.Choice(name="高面數貼圖（預設）", value="tex"), app_commands.Choice(name="Low Poly", value="lowpoly")])
+    async def cmd_3d(interaction: discord.Interaction, 圖片: discord.Attachment | None = None, 文字: str = "", 風格: str = "tex"):
+        if not imagegen.channel_ok(interaction.channel):
+            await interaction.response.send_message(model3d.NSFW_REPLY, ephemeral=True)
+            return
+        if not model3d.enabled():
+            await interaction.response.send_message("3D 功能目前沒開。", ephemeral=True)
+            return
+        if 圖片 is None and not 文字.strip():
+            await interaction.response.send_message("請附上一張圖片（圖轉 3D），或在「文字」寫要做什麼（文字轉 3D）。", ephemeral=True)
+            return
+        if 圖片 is not None and not (圖片.content_type or "").startswith("image/"):
+            await interaction.response.send_message("請上傳圖片檔（PNG／JPEG／WEBP）。", ephemeral=True)
+            return
+        await interaction.response.defer(thinking=True)
+        say = imagegen.say_for_interaction(interaction)
+        if 圖片 is not None:
+            img = (await 圖片.read(), 圖片.filename or "image.png", (圖片.content_type or "image/png").split(";")[0])
+            res = await model3d.submit(client.http_session, interaction.user.id, say, img, 風格)
+            await interaction.followup.send(res)
+        else:
+            prompt = await _to_english_3d(文字.strip())
+            res = await model3d.submit(client.http_session, interaction.user.id, say, prompt, "tex", 文字)
+            await interaction.followup.send(res + (f"\n（英文描述：{prompt}）" if prompt != 文字.strip() and "排進" in res else ""))
+
+
+    @client.tree.command(name="逐字稿", description="取得 YouTube 影片的逐字稿（有字幕用字幕，沒有就語音辨識，可能要一兩分鐘），用文字檔給你")
+    @app_commands.describe(網址="YouTube 影片網址", 時間軸="每一句前面加上時間（預設要）")
+    async def cmd_transcript(interaction: discord.Interaction, 網址: str, 時間軸: bool = True):
+        if not yttranscript.enabled():
+            await interaction.response.send_message("逐字稿功能目前沒開。", ephemeral=True)
+            return
+        if not yttranscript.video_id(網址):
+            await interaction.response.send_message("這不是 YouTube 影片網址（支援 youtube.com/watch、youtu.be、shorts）。", ephemeral=True)
+            return
+        await interaction.response.defer(thinking=True)
+        try:
+            text = await yttranscript.fetch(client.http_session, 網址, 時間軸)
+        except yttranscript.Failed as e:
+            await interaction.followup.send(f"拿不到逐字稿：{e}")
+            return
+        except ConnectionError as e:
+            log.warning("逐字稿服務連不上：%s", e)
+            await interaction.followup.send(yttranscript.PAUSED_REPLY)
+            return
+        except Exception:
+            log.exception("/逐字稿 出錯")
+            await interaction.followup.send("逐字稿出了點問題，晚點再試。")
+            return
+        info, body = yttranscript.split_header(text)
+        title = info.get("Title") or "逐字稿"
+        head = f"📝 **{title}**" + (f"\n{info['Channel']}・{info['Duration']}・{info.get('Source', '')}" if info.get("Channel") else "")
+        fname = re.sub(r'[\\/:*?"<>|\s]+', "_", title)[:60] or "transcript"
+        data = io.BytesIO(text.encode("utf-8"))
+        await interaction.followup.send(head[:1900], file=discord.File(data, filename=f"{fname}.txt"))

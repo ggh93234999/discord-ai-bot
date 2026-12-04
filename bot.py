@@ -47,6 +47,8 @@ MENTION_RE = re.compile(r"標記|標一下|標他|標她|標你|艾特|@|tag|pin
 ANNOUNCE_RE = re.compile(r"公告|announce|通知大家|排程", re.I)
 from dbot.ai import sfxgen
 from dbot.ai import videogen
+from dbot.ai import model3d
+from dbot.ai import yttranscript
 from dbot.core import memberstatus
 import paths
 from dbot.ai import webimg
@@ -215,11 +217,13 @@ def load_system_prompt(guild=None) -> str:
 
 
 def voice_persona() -> str:
-    """語音對話用的人設：只拿 system_prompt.txt 的內容，不帶工具說明（語音對話沒有工具）。"""
+    """語音對話用的人設：只讀 voice_prompt.txt（短，沒有工具、錢包、借貸那些規則；改了不用重開機器人）。
+    沒有這個檔就用內建的最小版，不再拿文字頻道那份完整的 system_prompt.txt。"""
     try:
-        base = SYSTEM_PROMPT_FILE.read_text(encoding="utf-8-sig").strip() or DEFAULT_SYSTEM_PROMPT
+        base = (SYSTEM_PROMPT_FILE.parent / "voice_prompt.txt").read_text(encoding="utf-8-sig").strip()
     except FileNotFoundError:
-        base = DEFAULT_SYSTEM_PROMPT
+        base = ""
+    base = base or "你是大笨bot，Discord 伺服器裡的一位成員，現在在語音頻道跟大家用說的聊天。用繁體中文（台灣口語）自然地回，不知道的事就說不知道，不要亂編。"
     return base + f"\n\n現在時間：{datetime.now(TZ).strftime('%Y-%m-%d %A %H:%M')}（台灣時間）。"
 
 
@@ -589,6 +593,10 @@ def all_tools() -> dict:
         lst.append(sfxgen.TOOL)
     if videogen.enabled():
         lst.append(videogen.TOOL)
+    if model3d.enabled():
+        lst.append(model3d.TOOL)
+    if yttranscript.enabled():
+        lst.append(yttranscript.TOOL)
     return {t["function"]["name"]: t for t in lst}
 
 
@@ -601,7 +609,7 @@ async def ask_model(conversation: list[dict], on_status=None, msg: discord.Messa
     if msg is not None and msg.guild and is_admin(msg.author) and (PAY_RE.search(last_user_text(conversation)) or MONEY_RE.search(last_user_text(conversation))):
         sys_text += "\n\n【這個人是伺服器管理員】他如果跟你要錢，態度可以客氣、軟一點；有個像樣的理由就可以給小數目（幾千～三萬以內），沒理由或亂討就婉拒（仍然要真的呼叫工具成功才算給，也受工具的上限）。"
     messages = [{"role": "system", "content": sys_text}, *conversation]
-    tools = (list(TOOLS) if WEB_TOOLS else []) + [extras.TOOL, divination.TOOL, fortune.TOOL, selfhelp.TOOL] + ([actstatus.TOOL] if ACT_RE.search(last_user_text(conversation)) else []) + ([almanac.TOOL] if ALMANAC_RE.search(last_user_text(conversation)) else []) + ([botwallet.TOOL, botwallet.PAY_TOOL, botwallet.LOG_TOOL, botwallet.REPAY_TOOL] if (msg is not None and msg.guild and MONEY_ANY_RE.search(recent_user_text(conversation))) or MONEY_RE.search(last_user_text(conversation)) or PAY_RE.search(last_user_text(conversation)) or LOG_RE.search(last_user_text(conversation)) or REPAY_RE.search(last_user_text(conversation)) else []) + ([imagegen.TOOL, imagegen.EDIT_TOOL] if imagegen.enabled() else []) + ([sfxgen.TOOL] if sfxgen.enabled() else []) + ([videogen.TOOL] if videogen.enabled() else []) + ([webimg.TOOL] if WEB_TOOLS else []) + ([announce.TOOL] if msg is not None and msg.guild and ANNOUNCE_RE.search(last_user_text(conversation)) else []) + ([mention.TOOL] if msg is not None and msg.guild and MENTION_RE.search(last_user_text(conversation)) else []) + ([stock.TOOL] if STOCK_RE.search(recent_user_text(conversation, 4)) else []) + ([pcbuild.TOOL] if PC_RE.search(recent_user_text(conversation, 6)) or (msg is not None and pcbuild.has_recent(msg.author.id)) else []) + ([memberstatus.TOOL, music.TOOL, music.STATUS_TOOL, channels.TOOL, channels.ARCHIVE_TOOL, channels.EDIT_TOOL, channels.VSTATUS_TOOL] if msg is not None and msg.guild else [])
+    tools = (list(TOOLS) if WEB_TOOLS else []) + [extras.TOOL, divination.TOOL, fortune.TOOL, selfhelp.TOOL] + ([actstatus.TOOL] if ACT_RE.search(last_user_text(conversation)) else []) + ([almanac.TOOL] if ALMANAC_RE.search(last_user_text(conversation)) else []) + ([botwallet.TOOL, botwallet.PAY_TOOL, botwallet.LOG_TOOL, botwallet.REPAY_TOOL] if (msg is not None and msg.guild and MONEY_ANY_RE.search(recent_user_text(conversation))) or MONEY_RE.search(last_user_text(conversation)) or PAY_RE.search(last_user_text(conversation)) or LOG_RE.search(last_user_text(conversation)) or REPAY_RE.search(last_user_text(conversation)) else []) + ([imagegen.TOOL, imagegen.EDIT_TOOL] if imagegen.enabled() else []) + ([sfxgen.TOOL] if sfxgen.enabled() else []) + ([videogen.TOOL] if videogen.enabled() else []) + ([model3d.TOOL] if model3d.enabled() else []) + ([yttranscript.TOOL] if yttranscript.enabled() else []) + ([webimg.TOOL] if WEB_TOOLS else []) + ([announce.TOOL] if msg is not None and msg.guild and ANNOUNCE_RE.search(last_user_text(conversation)) else []) + ([mention.TOOL] if msg is not None and msg.guild and MENTION_RE.search(last_user_text(conversation)) else []) + ([stock.TOOL] if STOCK_RE.search(recent_user_text(conversation, 4)) else []) + ([pcbuild.TOOL] if PC_RE.search(recent_user_text(conversation, 6)) or (msg is not None and pcbuild.has_recent(msg.author.id)) else []) + ([memberstatus.TOOL, music.TOOL, music.STATUS_TOOL, channels.TOOL, channels.ARCHIVE_TOOL, channels.EDIT_TOOL, channels.VSTATUS_TOOL] if msg is not None and msg.guild else [])
     # 這個頻道有用 /頻道工具 限定工具：只給設定的工具，並換成對應的精簡提示（其他頻道完全不變）
     ch_cfg = chantools.config_for_current()
     if ch_cfg is not None:

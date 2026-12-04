@@ -12,6 +12,8 @@ from dbot.ai import pcbuild
 from dbot.ai import sfxgen
 from dbot.ai import stock
 from dbot.ai import videogen
+from dbot.ai import model3d
+from dbot.ai import yttranscript
 from dbot.ai import webimg
 from dbot.core import actstatus
 from dbot.core import channels
@@ -224,6 +226,19 @@ async def run_tool(name: str, args_json: str, msg: discord.Message | None = None
                 return videogen.NSFW_REPLY
             imgs = await imagegen.collect_images(msg)
             return await videogen.submit(runtime.client.http_session, args, msg.author.id, imagegen.say_for_message(msg), msg.content or "", imgs[0] if imgs else None)
+        if name == "youtube_transcript":
+            return await yttranscript.run_tool(runtime.client.http_session, args)
+        if name == "make_3d":
+            if msg is None:
+                return "這裡不能做 3D。"
+            if not imagegen.channel_ok(msg.channel):
+                return model3d.NSFW_REPLY
+            imgs = await imagegen.collect_images(msg)
+            if imgs:
+                return await model3d.submit(runtime.client.http_session, msg.author.id, imagegen.say_for_message(msg), imgs[0], model3d._style(args))
+            if str(args.get("text") or "").strip():
+                return await model3d.submit(runtime.client.http_session, msg.author.id, imagegen.say_for_message(msg), str(args["text"]), "tex", msg.content or "")
+            return "沒有看到圖片也沒有描述：請使用者附上（或回覆一則有圖的訊息）要轉成 3D 的圖，或用文字描述想要的東西。"
         if name == "make_sound":
             if msg is None:
                 return "這裡不能做音效。"
@@ -286,6 +301,10 @@ def tool_status(name: str, args_json: str) -> str:
         return sfxgen.tool_status(args)
     if name == "make_video":
         return videogen.tool_status(args)
+    if name == "make_3d":
+        return model3d.tool_status(args)
+    if name == "youtube_transcript":
+        return yttranscript.tool_status(args)
     if name == "web_image":
         return f"🔎 上網找圖：{args.get('query') or args.get('url') or ''}"[:80]
     if name == "music_status":
