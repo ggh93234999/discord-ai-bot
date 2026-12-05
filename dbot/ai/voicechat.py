@@ -72,9 +72,10 @@ def _wav16k(pcm48: bytes) -> bytes:
 async def transcribe(wav: bytes, prompt: str = "", model: str = "whisper-stt") -> str:
     form = aiohttp.FormData()
     form.add_field("model", model)
-    form.add_field("language", "zh")
-    if prompt:
-        form.add_field("prompt", prompt)
+    if model != "deepseek-asr":          # DeepSeek 自動偵測語言、輸出已是繁體，不用送這兩個
+        form.add_field("language", "zh")
+        if prompt:
+            form.add_field("prompt", prompt)
     form.add_field("file", wav, filename="a.wav", content_type="audio/wav")
     headers = {"Authorization": f"Bearer {LLM_API_KEY}"} if LLM_API_KEY else {}
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=40)) as s:
@@ -131,11 +132,14 @@ QWEN_TTS_VOICE = (os.getenv("QWEN_TTS_VOICE") or "vivian").strip()
 QWEN_VOICES = {"台灣女聲": "tw_female", "台灣男聲": "tw_male", "Vivian": "vivian", "Serena": "serena", "Uncle Fu": "uncle_fu", "Ryan": "ryan", "Aiden": "aiden",
                "Ono Anna": "ono_anna", "Sohee": "sohee", "Eric": "eric", "Dylan": "dylan"}
 QWEN_TTS_SPEED = float(os.getenv("QWEN_TTS_SPEED") or 1.0)
-STT_MODELS = {"Breeze（台灣國語・預設）": "whisper-breeze", "Whisper": "whisper-stt"}
+STT_MODELS = {"Breeze（台灣國語・預設）": "whisper-breeze", "Qwen3": "whisper-qwen3", "Whisper": "whisper-stt", "DeepSeek（雲端・計費）": "deepseek-asr"}
 DEFAULT_STT = "whisper-breeze"
 VOICES = {"曉臻（微軟・女・預設）": "zh-TW-HsiaoChenNeural", "曉雨（微軟・女）": "zh-TW-HsiaoYuNeural", "雲哲（微軟・男）": "zh-TW-YunJheNeural"}
 # 選單裡把兩種引擎的聲音合成一份；值是「引擎:聲音」，選了哪個就自動用對應的引擎
-ALL_VOICES = {**{n: f"edge:{v}" for n, v in VOICES.items()}, **{f"{n}（Qwen）": f"qwen:{v}" for n, v in QWEN_VOICES.items()}}
+DEEPSEEK_TTS_MODEL = "deepseek-tts"
+DEEPSEEK_VOICES = {"Stella（女）": "stella", "Tide（男）": "tide"}
+ALL_VOICES = {**{n: f"edge:{v}" for n, v in VOICES.items()}, **{f"{n}（Qwen）": f"qwen:{v}" for n, v in QWEN_VOICES.items()},
+              **{f"{n}（DeepSeek・計費）": f"deepseek:{v}" for n, v in DEEPSEEK_VOICES.items()}}
 THR = 350                 # 音量門檻（16 位元 PCM 的 rms）；Discord 端已經做過降噪，說話遠高於這個
 END_SILENCE = 0.85        # 這麼久沒聲音就當作說完一句
 MIN_VOICED = 0.35         # 一句話至少要有這麼久的聲音，太短當雜音
@@ -465,7 +469,10 @@ class VoiceSession:
     async def _tts_qwen(self, text: str, path: str):
         """丟給 LiteLLM 的 tts-qwen（POST /audio/speech），回來是 mp3。"""
         headers = {"Authorization": f"Bearer {LLM_API_KEY}"} if LLM_API_KEY else {}
-        body = {"model": QWEN_TTS_MODEL, "input": text, "voice": self.qwen_voice, "response_format": "mp3", "speed": QWEN_TTS_SPEED}
+        if self.engine == "deepseek":
+            body = {"model": DEEPSEEK_TTS_MODEL, "input": text, "voice": self.qwen_voice, "response_format": "mp3"}
+        else:
+            body = {"model": QWEN_TTS_MODEL, "input": text, "voice": self.qwen_voice, "response_format": "mp3", "speed": QWEN_TTS_SPEED}
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90, connect=10)) as sess:
             async with sess.post(f"{LLM_BASE_URL}/audio/speech", json=body, headers=headers) as r:
                 data = await r.read()
@@ -476,15 +483,16 @@ class VoiceSession:
 
     async def _tts(self, text: str, i: int) -> str:
         path = os.path.join(tempfile.gettempdir(), f"vc_{self.guild.id}_{int(time.time() * 1000)}_{i}.mp3")
-        if self.engine == "qwen":
+        if self.engine in ("qwen", "deepseek"):
+            label = "DeepSeek" if self.engine == "deepseek" else "Qwen"
             for attempt in range(2):
                 try:
                     await self._tts_qwen(text, path)
                     return path
                 except Exception as e:
-                    log.warning("Qwen 語音合成失敗（第 %d 次）：%r", attempt + 1, e)
+                    log.warning("%s 語音合成失敗（第 %d 次）：%r", label, attempt + 1, e)
                     await asyncio.sleep(0.5)
-            log.warning("Qwen 語音合成連續失敗，這一段改用微軟語音")
+            log.warning("%s 語音合成連續失敗，這一段改用微軟語音", label)
         for attempt in range(3):             # edge-tts 偶爾回「沒收到音訊」，重試幾次
             try:
                 await edge_tts.Communicate(text, self.voice, rate="+8%").save(path)
@@ -598,7 +606,7 @@ def setup_chat(client, tree: app_commands.CommandTree, call_model, persona):
             return
         engine, _, vname = (聲音.value if 聲音 else "edge:zh-TW-HsiaoChenNeural").partition(":")
         s = VoiceSession(g, vc, interaction.channel, m.id, bool(全員), (vname if engine == "edge" else "zh-TW-HsiaoChenNeural"), call_model, persona,
-                         (辨識.value if 辨識 else DEFAULT_STT), (回應.value != "always") if 回應 else True, engine, (vname if engine == "qwen" else ""))
+                         (辨識.value if 辨識 else DEFAULT_STT), (回應.value != "always") if 回應 else True, engine, (vname if engine in ("qwen", "deepseek") else ""))
         sessions[g.id] = s
         s.start()
         await interaction.edit_original_response(
