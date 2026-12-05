@@ -152,7 +152,7 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
   <div class="wrap">
     <div>
       <h1 class="title" aria-label="大笨bot"><span class="a" aria-hidden="true">大</span><span class="b" aria-hidden="true">笨</span><span class="c" aria-hidden="true">bot</span></h1>
-      <p class="lead">一隻住在 Discord 裡的 AI 機器人。會聊天、上網查、放音樂、占卜、畫圖，也陪你下棋打麻將、抽水墨卡。</p>
+      <p class="lead">一隻住在 Discord 裡的 AI 機器人。會聊天、上網查、放音樂、占卜、畫圖、做 3D，還能開口跟你語音聊天，也陪你下棋打麻將、抽水墨卡。</p>
       <p class="aside">名字取得很老實，有時候真的很笨。</p>
     </div>
     <img class="mascot" src="avatar.jpg" width="512" height="512" alt="大笨bot 的頭貼：宣紙上用毛筆寫的一個歪歪的「笨」字，角落蓋著紅印">
@@ -191,6 +191,14 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
       <article class="card"><figure><img src="img/draw.jpg" width="640" height="640" loading="lazy" alt="水墨畫：一支毛筆靠在硯台上，旁邊濺著幾點墨"><span class="stamp" aria-hidden="true">畫</span></figure>
         <div class="body"><h3>畫圖、音效、影片</h3>
           <p>用 <code>/畫圖</code> 或直接說「畫一張…」，它會叫後面的繪圖模型來畫，也能改圖、做音效、做最長 6 秒的小動畫。活動選單裡的「圖創區」可以把畫好的圖分類收藏，還能跟大笨bot 討論要怎麼改。</p></div></article>
+      <article class="card"><figure><img src="img/voice.jpg" width="640" height="640" loading="lazy" alt="水墨畫：紙燈籠和銅鐘，旁邊停著一隻小鳥，墨跡畫出聲波"><span class="stamp" aria-hidden="true">聲</span></figure>
+        <div class="body"><h3>語音對話</h3>
+          <p>用 <code>/對話</code> 讓它進語音頻道，直接開口跟它聊，它也用聲音回你。多人同時講話會分開聽、照先後順序處理，由 AI 判斷這句是不是在叫它，不會每句都插嘴。</p>
+          <p class="small">聽的模型有 Breeze（台灣國語，預設）、Qwen3、Whisper 和 DeepSeek 可選；聲音有微軟、Qwen 和 DeepSeek 的多種男女聲。DeepSeek 是雲端計費服務，要用再選。</p></div></article>
+      <article class="card"><figure><img src="img/model3d.jpg" width="640" height="640" loading="lazy" alt="水墨畫：一塊雕了龍紋的玉方塊和一尊小泥人，旁邊擱著毛筆"><span class="stamp" aria-hidden="true">立</span></figure>
+        <div class="body"><h3>3D 模型</h3>
+          <p><code>/3d</code> 丟一張圖，或直接用文字描述，它會做出 3D 模型：可選有貼圖的版本或 Low Poly 低面數風格。做好先回一段旋轉動圖和預覽圖，要花幾分鐘，排隊中也會告訴你。</p>
+          <p class="small">跟它說「幫我把這張圖做成 3D」也行，它會自己呼叫。</p></div></article>
       <article class="card"><figure><img src="img/music.jpg" width="640" height="640" loading="lazy" alt="水墨畫：月夜的河邊擺著古琴和竹笛，煙霧裡飄著音符"><span class="stamp" aria-hidden="true">樂</span></figure>
         <div class="body"><h3>放 YouTube 音樂</h3>
           <p>進語音頻道後說「放周杰倫的晴天」，或用指令貼網址、整個播放清單。有佇列、插播、播放面板和進度條，沒人聽了會自己離開。</p></div></article>
@@ -204,6 +212,10 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
       <article class="card"><figure><img src="img/manage.jpg" width="640" height="640" loading="lazy" alt="水墨畫：木門後面是幾間亮著燈籠的小屋，門上掛著一串鑰匙"><span class="stamp" aria-hidden="true">管</span></figure>
         <div class="body"><h3>開頻道、改頻道</h3>
           <p>叫它開、改名、封存頻道，或建立「有人進去就自動開一間、走光就刪掉」的臨時語音房。叫它做事的人自己要有「管理頻道」權限，不然它不理你。</p></div></article>
+      <article class="card"><figure><img src="img/lookup.jpg" width="640" height="640" loading="lazy" alt="水墨畫：攤開的卷軸上寫滿小字，旁邊是一條山形的走勢線和算盤"><span class="stamp" aria-hidden="true">查</span></figure>
+        <div class="body"><h3>逐字稿、股價</h3>
+          <p><code>/逐字稿</code> 貼 YouTube 連結，回你一份附時間軸的文字檔。問股價它會查台股、美股、ETF、指數和加密幣，附上 K 線、成交量和均線走勢圖。</p>
+          <p class="small">股價資料只是參考，不是投資建議。</p></div></article>
       <article class="card"><figure><img src="img/misc.jpg" width="640" height="640" loading="lazy" alt="水墨畫：籤筒、骰子和一個小木投票箱"><span class="stamp" aria-hidden="true">雜</span></figure>
         <div class="body"><h3>投票、抽籤、總結</h3>
           <p>按鈕投票、從一串選項抽人、亂數、總結最近的對話。</p>
@@ -244,6 +256,10 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
       <article class="card"><figure><img src="img/theater.jpg" width="640" height="640" loading="lazy" alt="水墨畫：燈籠照亮的皮影戲紙幕，前面坐著一小群觀眾剪影"><span class="stamp" aria-hidden="true">影</span></figure>
         <div class="body"><h3>一起看影片</h3>
           <p>貼 YouTube 連結或打關鍵字排進清單，大家同步播放、暫停和拖進度。畫質、字幕各自選，字幕直接用影片原本的，不經過 AI 翻譯。</p></div></article>
+      <article class="card"><figure><img src="img/survivor.jpg" width="640" height="640" loading="lazy" alt="水墨畫：竹林裡的劍客被一圈圈墨團般的妖影圍住，劍光劃過"><span class="stamp" aria-hidden="true">殺</span></figure>
+        <div class="body"><h3>水墨倖存者</h3>
+          <p>1 到 4 人合作的割草遊戲。六名角色各有招式，升級時選技能，可以重抽、跳過或封印；有隨機事件、特殊道具和 Boss 秘卷，倒下的隊友能被救起來。背景音樂和音效都是程式合成的。</p>
+          <p class="small">斷線可以重連，中途也能加入；用 Discord 登入綁定帳號後，換裝置也接得回去。</p></div></article>
     </div>
     </div>
   </section>
