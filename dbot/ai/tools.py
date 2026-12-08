@@ -81,7 +81,20 @@ def _web_search(query: str, max_results: int = 5) -> str:
     from ddgs import DDGS
 
     max_results = max(1, min(int(max_results or 5), 10))
-    results = DDGS().text(query, region="tw-tzh", max_results=max_results)
+    # 單一搜尋引擎常被擋或回空；依序換組合試，第一個有結果的就用。
+    # （region 用 tw-tzh 時 wikipedia 後端會去連不存在的 tzh.wikipedia.org 而整個噴錯，所以後面幾組改用 us-en）
+    results, last = [], None
+    for region, backend in (("tw-tzh", "auto"), ("us-en", "auto"), ("us-en", "bing"), ("us-en", "yandex"), ("us-en", "mojeek")):
+        try:
+            results = DDGS(timeout=15).text(query, region=region, max_results=max_results, backend=backend)
+        except Exception as e:
+            last = e
+            log.warning("搜尋 %s/%s 失敗：%s", region, backend, str(e)[:120])
+            continue
+        if results:
+            break
+    if not results and last is not None:
+        raise last
     if not results:
         return "沒有搜尋結果。"
     lines = []
