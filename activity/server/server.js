@@ -12,6 +12,7 @@ import { MULTI_GAMES, joinMulti, handleMulti, leaveMulti, tickMulti } from "./ga
 import { handleFarm, recoverFarmPending } from "./games/life/farm.js";
 import { handleMmo, mmoClose, mmoSave, recoverMmoPending } from "./games/mmo/world.js";
 import { handleSv, svClose, tickSv } from "./games/survivors/room.js";
+import { handlePm, pmClose, tickPm } from "./games/pomo/room.js";
 import { handleGacha, handleGachaBoard } from "./games/life/gacha.js";
 import { handleGallery, serveGallery } from "./media/gallery.js";
 import { handlePc, startPc } from "./pcbuild/pcbuild.js";
@@ -355,6 +356,7 @@ wss.on("connection", (ws, req) => {
     if (m.t === "gc") { handleGacha(ws, m).catch((e) => console.log("卡冊錯誤", e && e.message)); return; }
     if (m.t === "mo") { handleMmo(ws, m).catch((e) => console.log("江湖錯誤", e && e.stack)); return; }
     if (m.t === "sv") { if ((m.a === "join" || m.a === "auth") && m.token) { const s = getSession(m.token); if (s) { ws.svUid = s.uid; ws.svAuthName = s.name; } } handleSv(ws, m); return; }
+    if (m.t === "pm") { if ((m.a === "join" || m.a === "auth") && m.token) { const s = getSession(m.token); if (s) { ws.pmUid = s.uid; ws.pmAuthName = s.name; } } handlePm(ws, m); return; }
     if (m.t === "fm") { handleFarm(ws, m).catch((e) => console.log("農場錯誤", e && e.message)); return; }
     if (m.t === "clist") { send(ws, { t: "clist", rooms: [...listRooms(), ...listBoardRooms()] }); return; }     // 旁觀大廳：賭場／牌桌＋棋類
     if (typeof m.t === "string" && /^(cjoin|cmode|creset|cplay|cbj|cstone|chorse|clist|clogq|fget|fforge|fsell|fboard)$/.test(m.t)) { handleCasino(ws, m); return; }
@@ -475,6 +477,7 @@ wss.on("connection", (ws, req) => {
     theaterClose(ws);
     mmoClose(ws);
     svClose(ws);
+    pmClose(ws);
     if (ws.multi) { leaveMulti(ws); return; }
     const room = ws.room;
     if (!room) return;
@@ -524,6 +527,7 @@ setInterval(() => {
 // 小朋友上下樓梯：60 tick/秒
 setInterval(tickMulti, 1000 / 60);
 setInterval(tickSv, 50);
+setInterval(tickPm, 50);
 setInterval(tickTetris, 60000);
 
 // 心跳：斷線的連線清掉；沒人的房間 10 分鐘後刪除

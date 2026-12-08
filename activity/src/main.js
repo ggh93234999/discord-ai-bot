@@ -12,6 +12,7 @@ import { mountPinball } from "./pinball.js";
 import { mountFactory } from "./factory.js";
 import { mountMmo } from "./mmo/mmo.js";
 import { mountSv } from "./sv/sv.js";
+import { mountPomo } from "./pomo/pomo.js";
 import { mountPoker } from "./poker.js";
 import { mountMahjong } from "./mahjong.js";
 import { mountBridge } from "./bridge.js";
@@ -93,7 +94,7 @@ setInterval(() => presSend(), 60000);
 
 // cat：選單分類；players：人數標籤
 const CATS = [
-  { id: "life", icon: "🌱", name: "主題遊戲", note: "獨立玩法：水墨江湖、水墨倖存者、卡冊、種菜、鍛造" },
+  { id: "life", icon: "🌱", name: "主題遊戲", note: "獨立玩法：潑墨江山、水墨江湖、水墨倖存者、卡冊、種菜、鍛造" },
   { id: "casino", icon: "🎰", name: "賭場", note: "1 人對莊，練習幣或真代幣，每個遊戲裡都有 📖 規則" },
   { id: "table", icon: "🀄", name: "牌桌", note: "多人牌類與桌遊，可加電腦補位" },
   { id: "board", icon: "♟️", name: "棋類", note: "雙人對戰，可以對賭代幣" },
@@ -109,6 +110,7 @@ const GAMES = [
   { id: "xq", cat: "board", icon: "帥", name: "象棋", players: "2 人", desc: "楚河漢界，將死或困斃對方", mount: mountBoard("xq") },
   { id: "down", cat: "action", icon: "🪜", name: "小朋友下樓梯", players: "1–4 人", desc: "往下踩樓梯別被刺扎到", mount: mountDown },
   { id: "tetris", cat: "action", icon: "🧱", name: "俄羅斯方塊對戰", players: "2 人（其他人旁觀）", desc: "參考 Tetris Battle：消行把垃圾行丟給對手，T-Spin、連擊、B2B 都有加成，先頂到頂的輸", mount: mountTetris },
+  { id: "pomo", cat: "life", wide: true, icon: "🖌️", name: "潑墨江山", players: "2～9 人，分兩隊或三隊（可補電腦）", desc: "黑墨、朱砂、青黛搶地盤：拿大毛筆、墨劍、紙傘、大印把山谷塗成自己的顏色，兩分鐘後地盤大的贏；三張地圖、四個角色各有三招，3D 筆墨畫風", mount: mountPomo },
   { id: "sv", cat: "life", wide: true, icon: "🗡️", name: "水墨倖存者", players: "1–4 人合作", desc: "水墨風倖存者：自動攻擊、撿經驗升級、組合技能進化，十五分鐘後擊敗墨魔；倒下的隊友可以扶起來", mount: mountSv },
   { id: "pinball", cat: "action", icon: "🎱", name: "彈珠台", players: "1 人", desc: "左右擋板接球，撞彈跳器拿分，3 顆球", mount: mountPinball },
   { id: "pika2", cat: "action", icon: "⚡", name: "皮卡丘排球 2P", players: "2 人", desc: "連線對戰", mount: mountPikachuOnline },

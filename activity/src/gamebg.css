@@ -25,3 +25,4 @@ body[data-game="farm"]{background:linear-gradient(rgba(10,10,14,.72),rgba(10,10,
 body[data-game="forge"]{background:linear-gradient(rgba(10,10,14,.72),rgba(10,10,14,.84)),url("./game-bg/forge.jpg") center/cover fixed no-repeat}
 body[data-game="factory"]{background:linear-gradient(rgba(10,10,14,.72),rgba(10,10,14,.84)),url("./game-bg/factory.jpg") center/cover fixed no-repeat}
 body[data-game="sv"]{background:linear-gradient(rgba(10,10,14,.72),rgba(10,10,14,.84)),url("./game-bg/sv.jpg") center/cover fixed no-repeat}
+body[data-game="pomo"]{background:linear-gradient(rgba(239,232,216,.55),rgba(239,232,216,.7)),url("./game-bg/pomo.jpg") center/cover fixed no-repeat}
