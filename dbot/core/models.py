@@ -248,7 +248,7 @@ def _fmt_balance(data) -> str:
     if isinstance(d, dict) and "total_credits" in d:
         try:
             total, used = float(d["total_credits"]), float(d.get("total_usage") or 0)
-            return f"**${total - used:.2f}**"
+            return f"**${total - used:.2f} USD**"
         except (TypeError, ValueError):
             pass
     return "```json\n" + json.dumps(data, ensure_ascii=False)[:600] + "\n```"
