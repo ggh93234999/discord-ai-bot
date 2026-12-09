@@ -1,0 +1,36 @@
+MIT License
+
+Copyright (c) 2026 ggh93234999
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+The MIT License above applies to the source code only. Image assets in this
+repository are NOT covered by it; see the "授權" (License) section of README.md:
+
+- Most images (activity/src/*-art, activity/src/game-bg, activity/src/sv/icons,
+  activity/src/mmo/art, activity/cards/img, docs/img, ...) were generated with
+  AI image models. Those generated with FLUX.2 [klein] 9B are used under the
+  FLUX Non-Commercial License v2.1 by Black Forest Labs
+  (https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/main/LICENSE.md):
+  non-commercial use only, and they may not be used to train models that
+  compete with FLUX models.
+- dbot/ai/divination_data/tarot: Rider-Waite tarot deck (Pamela Colman Smith,
+  1909), public domain.
