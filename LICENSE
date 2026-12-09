@@ -27,7 +27,8 @@ repository are NOT covered by it; see the "授權" (License) section of README.m
 
 - Most images (activity/src/*-art, activity/src/game-bg, activity/src/sv/icons,
   activity/src/mmo/art, activity/cards/img, docs/img, ...) were generated with
-  AI image models. Those generated with FLUX.2 [klein] 9B are used under the
+  AI image models: FLUX.2 [klein] 9B, some then edited with Qwen-Image-Edit
+  (Apache 2.0). Since the base images come from FLUX, they are used under the
   FLUX Non-Commercial License v2.1 by Black Forest Labs
   (https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/main/LICENSE.md):
   non-commercial use only, and they may not be used to train models that
