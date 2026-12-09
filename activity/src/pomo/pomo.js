@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import "./pomo.css";
 import { wsUrl } from "../gomoku.js";
-import { A, TS, TPU, MAXTEAM, DEFS, DEF_KEYS, PICK_NAMES, PICK_DESC, F, buildMap, MAPS, MAP_KEYS, TEAM_NAMES, TEAM_SHORT, TEAM_WIN, TEAM_CSS } from "../../shared/pmdata.js";
+import { A, TS, TPU, BASE_R, MAXTEAM, DEFS, DEF_KEYS, PICK_NAMES, PICK_DESC, F, buildMap, MAPS, MAP_KEYS, TEAM_NAMES, TEAM_SHORT, TEAM_WIN, TEAM_CSS } from "../../shared/pmdata.js";
 
 const T = THREE;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -18,9 +18,10 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}`;
 const VS = `
 uniform float uId; uniform float uInstId; uniform float uWave;
+attribute float aId;
 varying vec3 vN; varying vec3 vW; varying float vId;
 void main(){
-  mat4 m = modelMatrix; float id = uId;
+  mat4 m = modelMatrix; float id = aId > .5 ? aId : uId;
   #ifdef USE_INSTANCING
     m = m * instanceMatrix;
     id = mod(uId + float(gl_InstanceID) * 37. * uInstId, 253.) + 1.;
@@ -53,27 +54,30 @@ void main(){
   gl_FragColor = vec4(v, uAccent * sk, uAccent2 * sk, vId / 255.);
 }`;
 const GROUND_FS = `
-uniform sampler2D uPaint; uniform float uA; uniform vec3 uSh[10];
+uniform sampler2D uPaint; uniform float uA; uniform vec3 uSh[10]; uniform float uLite; uniform float uShN;
 varying vec3 vN; varying vec3 vW; varying float vId;
 ${NOISE}
 void main(){
   vec2 p = vW.xz;
   vec2 q = vec2(p.x * .7 + p.y * .7, -p.x * .7 + p.y * .7);
   float grain = noise(p * 3.7);
-  float pool = smoothstep(.64, .82, noise(p * .045) + noise(p * .13) * .25);
-  float st = smoothstep(.74, .92, noise(vec2(q.x * .45, q.y * 5.5)));
+  float pool = 0., st = 0.;
+  if (uLite < .5) {          // 省效能時不畫地上的淡墨塊和刷痕
+    pool = smoothstep(.64, .82, noise(p * .045) + noise(p * .13) * .25);
+    st = smoothstep(.74, .92, noise(vec2(q.x * .45, q.y * 5.5)));
+  }
   float v = .02 + pool * .16 + st * .12 * (1. - pool);
   float inside = step(abs(p.x), uA) * step(abs(p.y), uA);
-  if (inside < .5) v += .06 + noise(p * .3) * .08;
+  if (inside < .5) { if (uLite < .5) v += .06 + noise(p * .3) * .08; else v += .1; }
   float acc = 0., acc2 = 0.; float id = vId;
   if (inside > .5) {
-    vec2 j = (vec2(noise(p * 1.7), noise(p * 1.7 + 9.3)) - .5) * .022;
+    vec2 j = vec2((grain - .5) * .012);
+    float e = (grain - .5) * .32, sweep = fract(grain * 7.13);
+    if (uLite < .5) { j = (vec2(noise(p * 1.7), noise(p * 1.7 + 9.3)) - .5) * .022; e = (noise(p * 2.3) - .5) * .32; sweep = noise(vec2(q.x * 1.1, q.y * 7.)); }
     vec4 pt = texture2D(uPaint, (p + uA) / (2. * uA) + j);
-    float e = (noise(p * 2.3) - .5) * .32;
     float bk = smoothstep(.46, .54, pt.r + e);
     float rd = smoothstep(.46, .54, pt.g + e);
     float bl = smoothstep(.46, .54, pt.b + e);
-    float sweep = noise(vec2(q.x * 1.1, q.y * 7.));
     v = mix(v, .72 + (sweep - .5) * .34 + (grain - .5) * .12, bk);
     acc = rd * (.78 + .22 * sweep);
     acc2 = bl * (.78 + .22 * sweep);
@@ -81,6 +85,7 @@ void main(){
     if (bk > .5) id = 250.; else if (rd > .5) id = 251.; else if (bl > .5) id = 252.;
   }
   for (int i = 0; i < 10; i++) {
+    if (float(i) >= uShN) break;           // 只算有用到的影子
     float d = length(p - uSh[i].xy);
     float s = (1. - smoothstep(uSh[i].z * .55, uSh[i].z, d)) * step(.01, uSh[i].z);
     v = max(v, v + s * .28); acc *= 1. - s * .25; acc2 *= 1. - s * .25;
@@ -91,7 +96,7 @@ void main(){
 }`;
 const POST_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const POST_FS = `
-uniform sampler2D tC; uniform sampler2D tD; uniform vec2 uRes; uniform float uBoil, uNear, uFar, uTime, uPx;
+uniform sampler2D tC; uniform sampler2D tD; uniform vec2 uRes; uniform float uBoil, uNear, uFar, uTime, uPx, uTaps;
 varying vec2 vUv;
 ${NOISE}
 float lin(float d){ float z = d * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
@@ -104,7 +109,8 @@ void main(){
   float w = mix(2.5, .9, smoothstep(14., 70., d)) * uPx;
   float e = 0., ep = 0.;
   for (int i = 0; i < 8; i++) {
-    float ang = float(i) * .7854;
+    if (float(i) >= uTaps) break;          // 省效能時只取 4 個方向描邊
+    float ang = float(i) * 6.2832 / uTaps + .3927 * (8. - uTaps) / 4.;
     vec2 o = vec2(cos(ang), sin(ang)) * w * px;
     vec4 cn = texture2D(tC, uv + o);
     float dn = lin(texture2D(tD, uv + o).r);
@@ -113,11 +119,13 @@ void main(){
     bool paintEdge = (c.a > 249.5 / 255. || cn.a > 249.5 / 255.) && abs(dn - d) / d < .02;
     if (paintEdge) ep = max(ep, idd); else e = max(e, idd);
   }
+  bool lite = uTaps < 5.;     // 省效能：紙紋、霧氣少算幾層
   float br = noise(frag * .045 / uPx + uBoil * 5.3);
   e *= .35 + .65 * smoothstep(.12, .42, br);
-  ep *= .55 * smoothstep(.3, .6, noise(frag * .06 / uPx + uBoil * 3.1));
+  ep *= .55 * smoothstep(.3, .6, lite ? fract(br * 3.7) : noise(frag * .06 / uPx + uBoil * 3.1));
   vec3 paper = vec3(.937, .910, .847);
-  float fib = noise(frag * vec2(.9, .07) / uPx) * .5 + noise(frag * .22 / uPx) * .5;
+  float fib = .5;
+  if (!lite) fib = noise(frag * vec2(.9, .07) / uPx) * .5 + noise(frag * .22 / uPx) * .5;
   paper *= .962 + .055 * fib;
   vec3 ink = vec3(.115, .108, .098);
   bool bg = c.a < .5 / 255.;
@@ -125,7 +133,8 @@ void main(){
   col = mix(col, vec3(.72, .16, .12), bg ? 0. : c.g * .92);
   col = mix(col, vec3(.15, .35, .49), bg ? 0. : c.b * .92);
   float fog = smoothstep(40., 80., d);
-  float mist = noise(vec2(frag.x * .004 / uPx + uTime * .03, d * .09));
+  float mist = .5;
+  if (!lite) mist = noise(vec2(frag.x * .004 / uPx + uTime * .03, d * .09));
   fog = clamp(fog + (mist - .5) * .35 * smoothstep(26., 60., d), 0., 1.);
   if (bg) fog = 1.;
   col = mix(col, paper, fog);
@@ -146,13 +155,15 @@ export function mountPomo(root, { env, back }) {
       <div class="mine">
         <div class="status"><div class="bar hp"><span>血</span><i class="hpb"></i></div><div class="bar ink"><span>墨</span><i class="inkb"></i></div></div>
         <div class="acts">
-          <button class="act bS" type="button"><span>掃</span><small>K／右鍵</small></button>
-          <button class="act big bP" type="button"><span>潑</span><small>J／左鍵</small></button>
-          <button class="act ult bU" type="button"><b class="ultf"></b><span class="ultName" style="position:relative;font-size:20px">山水</span><small>L</small></button>
+          <button class="act big bP" type="button"><span>潑</span><small><i class="mb l"></i>左鍵・J</small></button>
+          <button class="act ult bU" type="button"><b class="ultf"></b><span class="ultName">山水</span><small>必殺・E／L</small></button>
+          <button class="act bS" type="button"><span>掃</span><small><i class="mb r"></i>右鍵・K／Q</small></button>
         </div>
       </div>
       <div class="watch" hidden></div>
       <button class="mute" type="button">聲音：開</button>
+      <button class="view" type="button" title="切換視角（V），滾輪拉近拉遠">視角：近景</button>
+      <button class="qual" type="button" title="畫質越低越順；自動會依幀率調整">畫質：自動</button>
     </div>
     <div class="announce"></div>
     <div class="stick"><i></i></div>
@@ -174,7 +185,7 @@ export function mountPomo(root, { env, back }) {
             <button class="btn start" type="button">開戰</button>
           </div>
           <p class="keys lnote"></p>
-          <p class="keys"><b>WASD</b> 移動，邊走邊畫。<b>J／左鍵</b> 主招（可以按住），<b>K／右鍵</b> 技能，<b>L</b> 必殺（塗地塗滿才能放）。站在自己的顏色上走得快、回墨回血，踩到對方的顏色會變慢。手機：左邊按住拖曳移動，右下按鈕出招。</p>
+          <p class="keys"><b>WASD</b> 移動，邊走邊畫。<b>滑鼠左鍵（或 J）</b> 主招，可以按住；<b>滑鼠右鍵（或 K、Q）</b> 技能；<b>E（或 L）</b> 必殺，集滿才能放。<b>V</b> 換視角、滾輪拉近拉遠。站在自己的顏色上走得快、回墨回血，踩到對方的顏色會變慢。各隊<b>出生點</b>（白圈加一圈小木樁圍起來的地方）永遠是那隊的顏色，塗不掉，不用去清。手機：左邊按住拖曳移動，右下按鈕出招。</p>
         </div>
       </div>
     </div>
@@ -206,11 +217,39 @@ export function mountPomo(root, { env, back }) {
       uniforms: { uId: { value: id }, uInstId: { value: inst }, uWave: { value: 0 }, uTone: { value: tone }, uAccent: { value: accent }, uAccent2: { value: accent2 }, uStroke: { value: stroke }, uFade: { value: 1 }, uLight: { value: LIGHT } } });
   }
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(40, 1, 1, 160);
+  const camera = new T.PerspectiveCamera(40, 1, 1, 100);     // 80 以外全被霧蓋住，不用畫那麼遠
   const M4 = new T.Matrix4(), V3 = new T.Vector3(), Q = new T.Quaternion(), S3 = new T.Vector3(), EU = new T.Euler();
   function setM(mesh, i, x, y, z, ry, sx, sy, sz, rx = 0, rz = 0) { EU.set(rx, ry, rz); Q.setFromEuler(EU); V3.set(x, y, z); S3.set(sx, sy, sz); M4.compose(V3, Q, S3); mesh.setMatrixAt(i, M4); }
   function inst(geo, m, n) { const im = new T.InstancedMesh(geo, m, n); im.frustumCulled = false; im.count = 0; scene.add(im); return im; }
-  function staticSet(geo, m, list, parent) { const im = inst(geo, m, list.length); if (parent) { scene.remove(im); parent.add(im); } im.count = list.length; list.forEach((o, i) => setM(im, i, o.x, o.y || 0, o.z, o.ry || 0, o.sx || 1, o.sy || 1, o.sz || 1, o.rx || 0, o.rz || 0)); im.instanceMatrix.needsUpdate = true; return im; }
+  // 不會動的擺設：開場就把每一個的位置直接烤進頂點，合併成一塊一塊的網格（比 instancing 快很多，尤其是內顯和軟體繪圖），
+  // 每塊各自有外框，鏡頭看不到的整塊不畫。每個擺設的編號寫進 aId，描邊照樣分得出相鄰的兩個。
+  function staticSet(geo, m, list, parent, cell = 0) {
+    const src = geo.index ? geo.toNonIndexed() : geo, pos = src.attributes.position, nor = src.attributes.normal, vc = pos.count;
+    const groups = new Map();
+    list.forEach((o, k) => { const key = cell ? Math.floor(o.x / cell) + "," + Math.floor(o.z / cell) : "all"; if (!groups.has(key)) groups.set(key, []); groups.get(key).push([o, k]); });
+    const baseId = m.uniforms.uId.value, mm = new T.Matrix4(), nm = new T.Matrix3(), v = new T.Vector3();
+    for (const items of groups.values()) {
+      const n = items.length, P = new Float32Array(n * vc * 3), N = new Float32Array(n * vc * 3), U = new Float32Array(n * vc * 2), I = new Float32Array(n * vc);
+      items.forEach(([o, k], j) => {
+        EU.set(o.rx || 0, o.ry || 0, o.rz || 0); Q.setFromEuler(EU); V3.set(o.x, o.y || 0, o.z); S3.set(o.sx || 1, o.sy || 1, o.sz || 1); mm.compose(V3, Q, S3); nm.getNormalMatrix(mm);
+        const id = ((baseId + k * 37) % 253) + 1;
+        for (let i = 0, b = j * vc; i < vc; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mm); P[(b + i) * 3] = v.x; P[(b + i) * 3 + 1] = v.y; P[(b + i) * 3 + 2] = v.z;
+          v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); N[(b + i) * 3] = v.x; N[(b + i) * 3 + 1] = v.y; N[(b + i) * 3 + 2] = v.z;
+          I[b + i] = id;          // uv 留 0：頂點著色器的旗子飄動只看 uv.x，擺設不能跟著飄
+        }
+      });
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.BufferAttribute(P, 3)); g.setAttribute("normal", new T.BufferAttribute(N, 3)); g.setAttribute("uv", new T.BufferAttribute(U, 2)); g.setAttribute("aId", new T.BufferAttribute(I, 1));
+      g.computeBoundingSphere();
+      const mesh = new T.Mesh(g, m); (parent || scene).add(mesh);
+    }
+    if (src !== geo) src.dispose();
+    geo.dispose();
+  }
+  const staticChunks = (geo, m, list) => staticSet(geo, m, list, null, 0);
+  const cullUpdate = () => {};
+  let cullAt = null;
 
   // ── 塗地 ──
   const owner = new Uint8Array(TS * TS);
@@ -236,13 +275,13 @@ export function mountPomo(root, { env, back }) {
   // ── 場地 ──
   const shUniform = Array.from({ length: 10 }, () => new T.Vector3());
   const groundMat = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: GROUND_FS,
-    uniforms: { uId: { value: 1 }, uInstId: { value: 0 }, uWave: { value: 0 }, uPaint: { value: paintTex }, uA: { value: A }, uSh: { value: shUniform } } });
+    uniforms: { uId: { value: 1 }, uInstId: { value: 0 }, uWave: { value: 0 }, uPaint: { value: paintTex }, uA: { value: A }, uSh: { value: shUniform }, uLite: { value: 0 }, uShN: { value: 0 } } });
   scene.add(new T.Mesh(new T.PlaneGeometry(320, 320).rotateX(-Math.PI / 2), groundMat));
   const pit = new T.Mesh(new T.CylinderGeometry(2.5, 2.7, .3, 24), mat({ tone: .38, stroke: 1.2 })); pit.position.y = .15; scene.add(pit);
   const pitInk = new T.Mesh(new T.CircleGeometry(2.05, 24).rotateX(-Math.PI / 2), mat({ tone: .95, stroke: .3 })); pitInk.position.y = .32; scene.add(pitInk);
   const curb = [];
   for (let t = -A; t <= A; t += 2) for (const [x, z] of [[t, -A - .6], [t, A + .6], [-A - .6, t], [A + .6, t]]) curb.push({ x: x + rand(-.15, .15), z: z + rand(-.15, .15), y: .2, ry: rand(-.3, .3), sx: rand(.8, 1.2), sy: rand(.5, .8), sz: rand(.7, 1) });
-  staticSet(new T.BoxGeometry(1.4, .7, 1), mat({ tone: .5, stroke: 1 }), curb);
+  staticChunks(new T.BoxGeometry(1.4, .7, 1), mat({ tone: .5, stroke: 1 }), curb);
   const bamboo = [], leaves = [], pinesT = [], pinesC = [], outRocks = [], grass = [];
   const outside = () => { for (;;) { const x = rand(-70, 70), z = rand(-70, 55); if ((Math.abs(x) > A + 3 || Math.abs(z) > A + 3) && !(Math.abs(x) < 16 && z < -A && z > -62)) return [x, z]; } };
   for (let c = 0; c < 34; c++) {
@@ -256,12 +295,12 @@ export function mountPomo(root, { env, back }) {
   for (let c = 0; c < 22; c++) { const [x, z] = outside(), h = rand(3, 5), s = rand(.9, 1.6); pinesT.push({ x, z, y: h / 2, sx: s, sy: h, sz: s }); for (let l = 0; l < 3; l++) pinesC.push({ x, z, y: h * .7 + l * 1.25 * s, ry: rand(0, 6.28), sx: (3.4 - l * .9) * s, sy: 1.3 * s, sz: (3.4 - l * .9) * s }); }
   for (let c = 0; c < 30; c++) { const [x, z] = outside(); outRocks.push({ x, z, y: .3, ry: rand(0, 6.28), sx: rand(1, 3), sy: rand(.6, 1.8), sz: rand(1, 2.6) }); }
   for (let c = 0; c < 240; c++) { const [x, z] = outside(); grass.push({ x, z, y: .35, ry: rand(0, 6.28), rx: rand(-.5, .5), rz: rand(-.5, .5), sy: rand(.5, 1.1) }); }
-  staticSet(new T.CylinderGeometry(.13, .15, 1, 6), mat({ tone: .62, stroke: .6 }), bamboo);
-  staticSet(new T.ConeGeometry(.5, 1, 4).rotateX(Math.PI / 2), mat({ tone: .82, stroke: .4 }), leaves);
-  staticSet(new T.CylinderGeometry(.22, .35, 1, 6), mat({ tone: .7 }), pinesT);
-  staticSet(new T.ConeGeometry(1, 1, 7), mat({ tone: .55, stroke: 1.2 }), pinesC);
-  staticSet(new T.DodecahedronGeometry(1, 0), mat({ tone: .42, stroke: 1.4 }), outRocks);
-  staticSet(new T.ConeGeometry(.08, 1, 3), mat({ tone: .85, stroke: .3 }), grass);
+  staticChunks(new T.CylinderGeometry(.13, .15, 1, 6), mat({ tone: .62, stroke: .6 }), bamboo);
+  staticChunks(new T.ConeGeometry(.5, 1, 4).rotateX(Math.PI / 2), mat({ tone: .82, stroke: .4 }), leaves);
+  staticChunks(new T.CylinderGeometry(.22, .35, 1, 6, 1, true), mat({ tone: .7 }), pinesT);
+  staticChunks(new T.ConeGeometry(1, 1, 7), mat({ tone: .55, stroke: 1.2 }), pinesC);
+  staticChunks(new T.DodecahedronGeometry(1, 0), mat({ tone: .42, stroke: 1.4 }), outRocks);
+  staticChunks(new T.ConeGeometry(.08, 1, 3, 1, true), mat({ tone: .85, stroke: .3 }), grass);
   // 隨地圖變的東西（石頭、池塘、竹叢、燈籠、各隊基地）放在 arena 群組，換圖就整組重建
   const tmat = (team, o = {}) => (team === 1 ? mat({ tone: .95, ...o }) : team === 2 ? mat({ tone: .06, accent: 1, ...o }) : mat({ tone: .06, accent2: 1, ...o }));
   let arena = null, flags = [];
@@ -306,8 +345,20 @@ export function mountPomo(root, { env, back }) {
         const fm = tmat(team, { stroke: .5, side: T.DoubleSide });
         const flag = add(new T.Mesh(new T.PlaneGeometry(1.7, 1.1, 8, 2).translate(.85, 0, 0), fm)); flag.position.set(pp.x, 4.4, pp.z); flag.rotation.y = b.a + (k ? Math.PI : 0); flags.push(fm);
       });
+      // 出生點的範圍（伺服器保護、塗不掉）：地上一圈白邊＋一圈隊色小木樁，一看就知道是圍起來的
+      const rim = add(new T.Mesh(new T.RingGeometry(BASE_R - .2, BASE_R + .08, 72).rotateX(-Math.PI / 2), mat({ tone: .02, stroke: .15 }))); rim.position.set(b.x, .05, b.z);
+      const stakes = [];
+      for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2; stakes.push({ x: b.x + Math.sin(a) * (BASE_R + .05), z: b.z + Math.cos(a) * (BASE_R + .05), y: .35, ry: a, rx: rand(-.08, .08), sy: rand(.85, 1.1) }); }
+      staticSet(new T.CylinderGeometry(.11, .14, .7, 5), tmat(team, { stroke: .6 }), stakes, g);
+    }
+    for (const t of baseTags) t.remove();
+    baseTags = [];
+    for (let team = 1; team <= n; team++) {
+      const d = document.createElement("div"); d.className = "tag btag t" + team; d.dataset.team = team; d.style.display = "none";
+      $(".tags").append(d); baseTags.push(d);
     }
   }
+  let baseTags = [];
   buildArena("valley", 2);
 
   // ════════ 角色造型 ════════
@@ -319,10 +370,12 @@ export function mountPomo(root, { env, back }) {
   function base(team, o) {
     const dark = team === 1, lift = o.lift || 0, top = o.top || .3;
     const g = new T.Group(), rig = new T.Group(); g.add(rig);
-    const robe = mat({ tone: dark ? (o.dt ?? .55) : (o.lt ?? .1), stroke: 1, side: T.DoubleSide });
+    // 衣袍穿隊伍的顏色：黑墨隊濃墨、朱砂隊朱紅、青黛隊靛藍，一眼分得出是哪隊
+    const robe = dark ? mat({ tone: .86, stroke: 1, side: T.DoubleSide }) : mat({ tone: .08, accent: team === 2 ? .95 : 0, accent2: team === 3 ? .95 : 0, stroke: 1, side: T.DoubleSide });
     const body = new T.Mesh(robeGeo(o.h, o.hem, o.waist, top), robe); body.position.y = lift; rig.add(body);
-    const sash = new T.Mesh(new T.CylinderGeometry(o.waist + .05, o.waist + .08, .2, 16), trimMat(team)); sash.position.y = lift + o.h * .58; rig.add(sash);
-    const collar = new T.Mesh(new T.TorusGeometry(top + .03, .065, 6, 18).rotateX(Math.PI / 2), trimMat(team)); collar.position.y = lift + o.h * .92; rig.add(collar);
+    const edgeM = mat({ tone: .04, stroke: .3 });     // 白色滾邊，把隊色衣袍襯出來
+    const sash = new T.Mesh(new T.CylinderGeometry(o.waist + .05, o.waist + .08, .2, 16), edgeM); sash.position.y = lift + o.h * .58; rig.add(sash);
+    const collar = new T.Mesh(new T.TorusGeometry(top + .03, .065, 6, 18).rotateX(Math.PI / 2), edgeM); collar.position.y = lift + o.h * .92; rig.add(collar);
     const headG = new T.Group(); headG.position.y = lift + o.h + .36; rig.add(headG);
     headG.add(new T.Mesh(new T.SphereGeometry(.44, 18, 14), mat({ tone: .03, stroke: .15 })));
     if (o.hair !== false) { const hair = new T.Mesh(new T.SphereGeometry(.465, 18, 10, 0, Math.PI * 2, 0, Math.PI * .5), mat({ tone: .93, stroke: .4 })); hair.rotation.x = -.4; hair.position.set(0, .03, -.03); headG.add(hair); }
@@ -336,7 +389,7 @@ export function mountPomo(root, { env, back }) {
       rig.add(p); return [p, hand];
     };
     const [armL, handL] = arm(1), [armR, handR] = arm(-1);
-    return { g, rig, robe, robeTone: robe.uniforms.uTone.value, headG, armL, handL, armR, handR, lift, h: o.h };
+    return { g, rig, robe, robeTone: robe.uniforms.uTone.value, robeAcc: [robe.uniforms.uAccent.value, robe.uniforms.uAccent2.value], headG, armL, handL, armR, handR, lift, h: o.h };
   }
   const BUILD = {
     scholar(team) {
@@ -356,7 +409,7 @@ export function mountPomo(root, { env, back }) {
       const b = base(team, { h: 1.5, hem: .6, waist: .37, sh: .34, lift: .48 });
       b.legs = [];
       for (const s of [-1, 1]) { const leg = new T.Mesh(new T.CylinderGeometry(.13, .11, .56, 8), mat({ tone: .75, stroke: .6 })); leg.position.set(s * .17, .28, 0); b.rig.add(leg); b.legs.push(leg); }
-      const hat = new T.Mesh(new T.ConeGeometry(1.3, .44, 22), mat({ tone: team === 1 ? .8 : .3, stroke: 1.6 })); hat.position.y = .5; b.headG.add(hat);
+      const hat = new T.Mesh(new T.ConeGeometry(1.3, .44, 22), mat({ tone: .3, stroke: 1.6 })); hat.position.y = .5; b.headG.add(hat);
       const band = new T.Mesh(new T.TorusGeometry(.43, .05, 6, 18).rotateX(Math.PI / 2), trimMat(team)); band.position.y = .3; b.headG.add(band);
       const scarf = new T.Group(); scarf.position.set(0, b.lift + b.h * .9, -.25);
       for (const s of [-1, 1]) { const t = new T.Mesh(new T.BoxGeometry(.15, .03, 1.2).translate(0, 0, -.6), trimMat(team)); t.position.x = s * .09; t.rotation.y = s * .12; scarf.add(t); }
@@ -370,7 +423,7 @@ export function mountPomo(root, { env, back }) {
       b.weapon = w; return b;
     },
     umbrella(team) {
-      const b = base(team, { h: 1.9, hem: 1.0, waist: .35, top: .26, sleeve: .3, lt: .06, dt: .5 });
+      const b = base(team, { h: 1.9, hem: 1.0, waist: .35, top: .26, sleeve: .3 });
       const hairM = mat({ tone: .93, stroke: .4 });
       for (const s of [-1, 1]) { const bun = new T.Mesh(new T.SphereGeometry(.2, 12, 10), hairM); bun.position.set(s * .3, .34, -.1); b.headG.add(bun); }
       const pin = new T.Mesh(new T.CylinderGeometry(.025, .025, .75, 5), mat({ tone: .5, stroke: .2 })); pin.position.set(.32, .44, -.12); pin.rotation.z = 1.1; b.headG.add(pin);
@@ -477,17 +530,37 @@ export function mountPomo(root, { env, back }) {
   // ── 後製 ──
   const rt = new T.WebGLRenderTarget(4, 4, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthTexture: new T.DepthTexture(4, 4) });
   const postMat = new T.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,
-    uniforms: { tC: { value: rt.texture }, tD: { value: rt.depthTexture }, uRes: { value: new T.Vector2() }, uBoil: { value: 0 }, uNear: { value: camera.near }, uFar: { value: camera.far }, uTime: { value: 0 }, uPx: { value: 1 } } });
+    uniforms: { tC: { value: rt.texture }, tD: { value: rt.depthTexture }, uRes: { value: new T.Vector2() }, uBoil: { value: 0 }, uNear: { value: camera.near }, uFar: { value: camera.far }, uTime: { value: 0 }, uPx: { value: 1 }, uTaps: { value: 8 } } });
   const postScene = new T.Scene(), postCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   postScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), postMat));
   let VW = 1, VH = 1;
+  // ── 畫質：畫面先用較低解析度畫，再放大到整個視窗（水墨筆觸看不太出差別，但顯卡負擔差很多）
+  // 自動：依實際幀率在 0.5～1 倍之間調；軟體繪圖（Discord 沒開硬體加速）一開始就用低畫質
+  const QUALS = [["自動", 0], ["高", 1.25], ["中", .85], ["低", .55]];
+  let qualI = 0;
+  try { qualI = Math.min(QUALS.length - 1, Math.max(0, +localStorage.getItem("pm_qual") || 0)); } catch {}
+  let softGL = false;
+  try { const gl = renderer.getContext(), ext = gl.getExtension("WEBGL_debug_renderer_info"); const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ""; softGL = /swiftshader|llvmpipe|software|basic render/i.test(name); } catch {}
+  let autoScale = softGL ? .4 : .85, lastPr = 0;
+  const minScale = softGL ? .3 : .45;
+  const curScale = () => (qualI === 0 ? autoScale : QUALS[qualI][1]);
+  function applyQuality() {
+    const s = curScale();
+    postMat.uniforms.uTaps.value = s < .7 ? 4 : 8;
+    groundMat.uniforms.uLite.value = s < .7 ? 1 : 0;
+    const q = $(".qual"); if (q) q.textContent = `畫質：${QUALS[qualI][0]}${fpsNow ? `・${fpsNow} fps` : ""}`;
+  }
+  let fpsNow = 0;
+  if (softGL) $(".hud").insertAdjacentHTML("beforeend", `<div class="softwarn">這台電腦現在是用 CPU 硬算 3D（顯示卡沒派上用場），所以會卡。Discord 的話到「設定 → 進階」打開「硬體加速」再重開 Discord，會順很多。</div>`);
   function resize() {
     VW = wrap.clientWidth || 1; VH = wrap.clientHeight || 1;
-    const pr = Math.min(devicePixelRatio || 1, 1.75);
+    const pr = Math.max(.35, Math.min(devicePixelRatio || 1, 1.25) * curScale());
+    lastPr = pr; applyQuality();
     renderer.setPixelRatio(pr); renderer.setSize(VW, VH, false);
     const W = Math.round(VW * pr), H = Math.round(VH * pr);
     rt.setSize(W, H); postMat.uniforms.uRes.value.set(W, H); postMat.uniforms.uPx.value = pr;
     camera.aspect = VW / VH; camera.fov = VW / VH < .8 ? 54 : 40; camera.updateProjectionMatrix();
+    cullAt = null;
   }
   const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
 
@@ -509,6 +582,20 @@ export function mountPomo(root, { env, back }) {
     pick(vol = 1) { if (!AC || muted) return; const t = AC.currentTime; [523, 587, 659, 784, 880].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = f; envG(g, t + i * .06, .005, .22 * vol, .25); o.connect(g).connect(master); o.start(t + i * .06); o.stop(t + i * .06 + .35); }); },
     ult(vol = 1) { sfx.gong(vol); setTimeout(() => sfx.splash(1.3 * vol), 60); setTimeout(() => sfx.splash(vol), 200); },
   };
+  // 視角：按鈕或 V 鍵切換，滑鼠滾輪拉近拉遠（記在這台裝置）
+  // [名稱, 橫向高度, 橫向後退, 直向高度, 直向後退, 看的高度, 看的前方距離]
+  const VIEWS = [["近景", 8.5, 15, 11.5, 19, 2, 5], ["俯瞰", 17.5, 16, 22, 19, 1, 1], ["遠景", 25, 20, 31, 24, 0, 1], ["正上方", 32, 4, 40, 5, 0, 0]];
+  let viewI = 0, zoom = 1;
+  try { viewI = Math.min(VIEWS.length - 1, Math.max(0, +localStorage.getItem("pm_view2") || 0)); zoom = Math.min(1.5, Math.max(.65, +localStorage.getItem("pm_zoom") || 1)); } catch {}
+  const showView = () => { $(".view").textContent = `視角：${VIEWS[viewI][0]}`; };
+  const saveView = () => { try { localStorage.setItem("pm_view2", String(viewI)); localStorage.setItem("pm_zoom", zoom.toFixed(2)); } catch {} };
+  const nextView = () => { viewI = (viewI + 1) % VIEWS.length; zoom = 1; saveView(); showView(); };
+  $(".qual").onclick = (e) => { e.currentTarget.blur(); qualI = (qualI + 1) % QUALS.length; try { localStorage.setItem("pm_qual", String(qualI)); } catch {} resize(); };
+  applyQuality();
+  showView();
+  $(".view").onclick = (e) => { e.currentTarget.blur(); nextView(); };
+  addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "v" && !e.repeat && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || "")) nextView(); });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom = Math.min(1.5, Math.max(.65, zoom * (e.deltaY > 0 ? 1.07 : 1 / 1.07))); saveView(); }, { passive: false });
   $(".mute").onclick = () => { muted = !muted; $(".mute").textContent = muted ? "聲音：關" : "聲音：開"; try { localStorage.setItem("pm_mute", muted ? "1" : "0"); } catch {} };
 
   // ════════ 連線與狀態 ════════
@@ -743,7 +830,7 @@ export function mountPomo(root, { env, back }) {
     const k = e.key.toLowerCase(); keys.add(k);
     if (k === " " && playing()) e.preventDefault();
     if (!playing() || e.repeat) return;
-    if (k === "k" || k === "shift") doAct(1, aimPoint());
+    if (k === "k" || k === "q" || k === "shift") doAct(1, aimPoint());
     if (k === "l" || k === "e") doAct(2, aimPoint());
   };
   const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
@@ -843,6 +930,12 @@ export function mountPomo(root, { env, back }) {
       d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
     }
     miniCtx.putImageData(miniImg, 0, 0);
+    miniCtx.save(); miniCtx.setLineDash([3, 2]); miniCtx.lineWidth = 1.5;
+    for (const t in M.bases) {
+      const b = M.bases[t], x = (b.x + A) / (2 * A) * 128, y = (b.z + A) / (2 * A) * 128;
+      miniCtx.beginPath(); miniCtx.arc(x, y, BASE_R / (2 * A) * 128 + 1, 0, 6.3); miniCtx.strokeStyle = "#f6efe2"; miniCtx.stroke();
+    }
+    miniCtx.restore();
     for (const c of chars) {
       if (c.dead) continue;
       const x = (c.x + A) / (2 * A) * 128, y = (c.z + A) / (2 * A) * 128;
@@ -904,7 +997,8 @@ export function mountPomo(root, { env, back }) {
       b.g.visible = vis; b.g.position.set(c.x, 0, c.z); b.g.rotation.y = c.face;
       POSES[c.key](c, b, dt);
       if (c.fl & F.stun) b.rig.rotation.z = Math.sin(clock * 20) * .15;
-      b.robe.uniforms.uTone.value = c.fl & F.flash ? 1 : b.robeTone;
+      { const fl = !!(c.fl & F.flash), u = b.robe.uniforms;      // 被打中閃白
+        u.uTone.value = fl ? 0 : b.robeTone; u.uAccent.value = fl ? 0 : b.robeAcc[0]; u.uAccent2.value = fl ? 0 : b.robeAcc[1]; }
       if (vis && si < 8) shUniform[si++].set(c.x, c.z, 1.15);
       if (lobbyView) { c.tag.style.display = "none"; continue; }
       c.tag.style.display = "";
@@ -915,6 +1009,20 @@ export function mountPomo(root, { env, back }) {
       c.tagHp.style.width = (c.hp / c.max * 100) + "%";
       c.tag.style.opacity = c.dead ? .7 : 1;
     }
+    // 出生點的牌子：自己的寫「我方出生點」，別人的寫「塗不掉」，免得一直想去清
+    const myTeam = lobbyView ? 0 : meChar()?.team || 0;
+    for (const d of baseTags) {
+      const team = +d.dataset.team, b = M.bases[team];
+      if (lobbyView || !b) { d.style.display = "none"; continue; }
+      const meC = meChar();
+      if (team === myTeam && meC && Math.hypot(meC.x - b.x, meC.z - b.z) < BASE_R + 3) { d.style.display = "none"; continue; }   // 人就站在自己家，不用再標
+      PV.set(b.x, 6.2, b.z).project(camera);
+      if (PV.z > 1 || Math.abs(PV.x) > .95 || Math.abs(PV.y) > .9) { d.style.display = "none"; continue; }
+      d.style.display = "";
+      const txt = team === myTeam ? "我方出生點" : `${TEAM_NAMES[team]}出生點・塗不掉`;
+      if (d.textContent !== txt) d.textContent = txt;
+      d.style.transform = `translate(${(PV.x * .5 + .5) * VW}px,${(-PV.y * .5 + .5) * VH}px) translate(-50%,-100%)`;
+    }
     const E = effects, bi = { 1: 0, 2: 0, 3: 0 }, di = { 1: 0, 2: 0, 3: 0 }, ci = { 1: 0, 2: 0, 3: 0 }, ki = { 1: 0, 2: 0, 3: 0 };
     for (const b of E.balls) { if (si < 10) shUniform[si++].set(b.x, b.z, .6); setM(ballsM[b.team], bi[b.team]++, b.x, b.y, b.z, clock * 5, b.big ? 1.4 : 1, b.big ? 1.25 : .9, b.big ? 1.4 : 1); }
     for (const d of E.drops) if (di[d.team] < 700) setM(dropsM[d.team], di[d.team]++, d.x, d.y, d.z, 0, 1, 1.4, 1);
@@ -924,9 +1032,10 @@ export function mountPomo(root, { env, back }) {
       if (f.kind === "sword") setM(swordsM[f.team], ki[f.team]++, f.x, f.y + 1.3, f.z, f.a, 1, 1, 1);
       else if (si < 10) shUniform[si++].set(f.x, f.z, f.delay > 0 ? 5.5 * (1 - f.delay / .75) + 1 : 6.5);
     }
+    groundMat.uniforms.uShN.value = si;
     for (; si < 10; si++) shUniform[si].set(0, 0, 0);
     for (const t of [1, 2, 3]) {
-      for (const [m, n] of [[ballsM, bi], [dropsM, di], [crescM, ci], [swordsM, ki]]) { m[t].count = n[t]; m[t].instanceMatrix.needsUpdate = true; }
+      for (const [m, n] of [[ballsM, bi], [dropsM, di], [crescM, ci], [swordsM, ki]]) { m[t].count = n[t]; m[t].visible = n[t] > 0; if (n[t]) m[t].instanceMatrix.needsUpdate = true; }
       for (const r of ringPool[t]) r.visible = false;
       for (const s of stampPool[t]) s.g.visible = false;
     }
@@ -957,9 +1066,11 @@ export function mountPomo(root, { env, back }) {
       camera.position.set(Math.sin(clock * .15) * 1.2, portrait ? 7.5 : 5.2, -48 + dist); camera.lookAt(0, portrait ? -5 : -1.1, -48);
     } else {
       const [fx, fz] = focusPos(), cx = Math.max(-A + 6, Math.min(A - 6, fx)), cz = Math.max(-A + 2, Math.min(A + 2, fz));
-      camera.position.set(cx + rand(-s, s), (portrait ? 22 : 17.5) + rand(-s, s), cz + (portrait ? 19 : 16));
-      camera.lookAt(cx, 1, cz - 1);
+      const V = VIEWS[viewI], h = (portrait ? V[3] : V[1]) * zoom, back = (portrait ? V[4] : V[2]) * zoom;
+      camera.position.set(cx + rand(-s, s), h + rand(-s, s), cz + back);
+      camera.lookAt(cx, V[5], cz - V[6]);
     }
+    cullUpdate(false);
   }
   function hud(dt) {
     if (!latest) return;
@@ -976,7 +1087,7 @@ export function mountPomo(root, { env, back }) {
     if (me) {
       const d = me.def;
       $(".hpb").style.width = (me.hp / me.max * 100) + "%"; $(".inkb").style.width = me.ink + "%";
-      $(".ultf").style.height = me.ult + "%"; $(".bU").classList.toggle("ready", me.ult >= 100);
+      $(".ultf").style.setProperty("--f", me.ult + "%"); $(".bU").classList.toggle("ready", me.ult >= 100);
       $(".bP").classList.toggle("cool", me.ink < d.costs[0] || !!me.dead);
       $(".bS").classList.toggle("cool", me.ink < d.costs[1] || !!(me.fl & F.cdS) || !!me.dead);
     }
@@ -985,8 +1096,22 @@ export function mountPomo(root, { env, back }) {
   }
 
   let raf = 0, last = performance.now();
+  // 自動畫質：每 1.5 秒看一次平均幀時間，太慢就降解析度，一直很順就慢慢升回來
+  let tuneAcc = 0, tuneN = 0, goodRuns = 0;
+  function autoTune(ms) {
+    if (ms > 250) return;
+    tuneAcc += ms; tuneN++;
+    if (tuneAcc < 1500) return;
+    const avg = tuneAcc / tuneN; tuneAcc = tuneN = 0;
+    fpsNow = Math.round(1000 / avg); applyQuality();
+    if (qualI !== 0) return;
+    if (avg > 21 && autoScale > minScale) { autoScale = Math.max(minScale, Math.round((autoScale - .1) * 100) / 100); goodRuns = 0; resize(); }
+    else if (avg < 14.5 && autoScale < 1) { if (++goodRuns >= 3) { autoScale = Math.min(1, Math.round((autoScale + .1) * 100) / 100); goodRuns = 0; resize(); } }
+    else goodRuns = 0;
+  }
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    autoTune(now - last);
     const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
     // 輸入：每 50ms 送一次
     if (playing()) {
@@ -1007,11 +1132,14 @@ export function mountPomo(root, { env, back }) {
     if (annT > 0) { annT -= dt; if (annT <= 0) $(".announce").classList.remove("on"); }
     sync(dt);
     postMat.uniforms.uBoil.value = Math.floor(clock * 6) % 97; postMat.uniforms.uTime.value = clock;
+    const tR = window.__pm ? performance.now() : 0;
     renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
     renderer.setRenderTarget(null); renderer.clear(); renderer.render(postScene, postCam);
+    if (window.__pm) { const P = window.__pm, t2 = performance.now(); P.js = (P.js || 0) * .95 + (tR - now) * .05; P.rd = (P.rd || 0) * .95 + (t2 - tR) * .05; }
   }
   demoPaint();
   showPhase();
+  if (new URLSearchParams(location.search).has("pmprof")) window.__pm = { renderer, scene, camera, rt, postScene, postCam, postMat, T };
   raf = requestAnimationFrame(frame);
   connect();
 

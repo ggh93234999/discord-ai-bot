@@ -25,15 +25,24 @@
 .pm .bar i{position:absolute;inset:0 auto 0 0;transition:width .1s}
 .pm .bar.hp i{background:var(--seal)} .pm .bar.ink i{background:var(--ink)}
 .pm .bar span{position:absolute;left:-26px;top:-5px;font-size:14px;font-weight:700}
-.pm .acts{position:absolute;right:14px;bottom:14px;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:24px 14px;align-items:end;justify-items:end}
-.pm .act{font:inherit;width:66px;height:66px;border-radius:50%;border:2px solid var(--ink);background:rgba(239,232,216,.88);color:var(--ink);font-size:24px;font-weight:700;display:grid;place-items:center;position:relative;cursor:pointer;padding:0;line-height:1;touch-action:none}
-.pm .act small{position:absolute;bottom:-17px;left:0;right:0;text-align:center;font-size:12px;color:var(--ink2);font-weight:400}
-.pm .act.big{width:84px;height:84px;font-size:30px;grid-row:1/3;grid-column:2}
-.pm .act.ult{background:var(--paper2);overflow:hidden}
-.pm .act.ult b{position:absolute;left:0;right:0;bottom:0;background:rgba(29,27,24,.22);height:0;transition:height .2s}
+/* 出招按鈕：左鍵招式在左、右鍵招式在右，必殺在中間上方 */
+.pm .acts{position:absolute;right:52px;bottom:26px;display:flex;align-items:flex-end;gap:12px}
+.pm .act{font:inherit;width:66px;height:66px;border-radius:50%;border:2px solid var(--ink);background:rgba(239,232,216,.88);color:var(--ink);font-size:24px;font-weight:700;display:grid;place-items:center;position:relative;cursor:pointer;padding:0;line-height:1;touch-action:none;flex:none}
+.pm .act small{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;color:var(--ink);font-weight:400;background:rgba(239,232,216,.85);border-radius:3px;padding:0 4px;display:flex;align-items:center;gap:3px}
+.pm .act.big{width:80px;height:80px;font-size:30px}
+.pm .act.ult{margin-bottom:34px;width:60px;height:60px}
+.pm .act .ultName{position:relative;font-size:19px}
+.pm .mb{display:inline-block;width:9px;height:13px;border:1.5px solid var(--ink);border-radius:5px 5px 6px 6px;position:relative;overflow:hidden}
+.pm .mb::after{content:"";position:absolute;top:0;width:50%;height:45%;background:var(--ink)}
+.pm .mb.l::after{left:0} .pm .mb.r::after{right:0}
+.pm .act.ult{background:var(--paper2)}
+.pm .act.ult b{position:absolute;inset:0;border-radius:50%;background:linear-gradient(to top,rgba(29,27,24,.24) var(--f,0%),transparent var(--f,0%))}
 .pm .act.ult.ready{background:var(--seal);color:#f6efe2;border-color:var(--seal);animation:pmpulse2 .8s ease-in-out infinite alternate}
 @keyframes pmpulse2{to{transform:scale(1.08)}}
 .pm .act.cool{opacity:.45}
+.pm .softwarn{position:absolute;left:10px;bottom:122px;max-width:min(340px,60%);font-size:13px;line-height:1.45;background:rgba(239,232,216,.9);border:1.5px solid var(--seal);color:var(--ink);border-radius:4px;padding:5px 9px;pointer-events:none}
+.pm .qual{position:absolute;left:10px;bottom:86px;font:inherit;font-size:14px;border:1.5px solid var(--ink);background:rgba(239,232,216,.8);color:var(--ink);border-radius:4px;padding:4px 10px;cursor:pointer}
+.pm .view{position:absolute;left:10px;bottom:50px;font:inherit;font-size:14px;border:1.5px solid var(--ink);background:rgba(239,232,216,.8);color:var(--ink);border-radius:4px;padding:4px 10px;cursor:pointer}
 .pm .mute{position:absolute;left:10px;bottom:14px;font:inherit;font-size:14px;border:1.5px solid var(--ink);background:rgba(239,232,216,.8);color:var(--ink);border-radius:4px;padding:4px 10px;cursor:pointer}
 .pm .tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pm .tag{position:absolute;left:0;top:0;font-size:14px;font-weight:700;text-align:center;white-space:nowrap;text-shadow:0 0 3px var(--paper),0 0 2px var(--paper);will-change:transform}
@@ -41,6 +50,8 @@
 .pm .tag .hpm{display:block;width:38px;height:4px;margin:2px auto 0;border:1px solid currentColor;border-radius:2px;overflow:hidden}
 .pm .tag .hpm i{display:block;height:100%;background:currentColor}
 .pm .tag.me{font-size:15px}
+.pm .tag.btag{font-size:13px;font-weight:700;padding:2px 8px;border-radius:3px;background:rgba(246,239,226,.88);border:1.5px dashed currentColor;text-shadow:none;opacity:.92}
+.pm .tag.btag.t1{color:var(--ink)} .pm .tag.btag.t2{color:var(--seal)} .pm .tag.btag.t3{color:var(--indigo)}
 .pm .stick{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border:2px solid rgba(29,27,24,.35);border-radius:50%;pointer-events:none;display:none}
 .pm .stick i{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:rgba(29,27,24,.45)}
 .pm .watch{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;background:rgba(239,232,216,.92);border:2px solid var(--ink);border-radius:6px 3px 7px 4px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:15px;z-index:3}
@@ -124,6 +135,13 @@
   .pm .terr,.pm .pct{width:calc(100% - 40px)}
   .pm .status{top:98px;bottom:auto;width:46%}
   .pm .mini{top:128px;width:72px;height:72px}
+  .pm .acts{right:44px;bottom:16px;gap:8px}
+  .pm .act{width:56px;height:56px;font-size:21px}
+  .pm .act.big{width:70px;height:70px;font-size:27px}
+  .pm .act.ult{width:52px;height:52px;margin-bottom:30px}
+  .pm .act .ultName{font-size:16px}
+  .pm .qual,.pm .view,.pm .mute{font-size:13px;padding:3px 8px}
+  .pm .softwarn{bottom:118px;max-width:calc(100% - 20px)}
 }
 .pm .team.t2,.pm .team.t3{color:var(--ink)}
 .pm .team.t2 h3{color:var(--seal)} .pm .team.t3 h3{color:var(--indigo)}

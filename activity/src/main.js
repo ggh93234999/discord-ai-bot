@@ -13,6 +13,9 @@ import { mountFactory } from "./factory.js";
 import { mountMmo } from "./mmo/mmo.js";
 import { mountSv } from "./sv/sv.js";
 import { mountPomo } from "./pomo/pomo.js";
+import { mountUc } from "./party/uc.js";
+import { mountDr } from "./party/dr.js";
+import { mountDx } from "./party/dx.js";
 import { mountPoker } from "./poker.js";
 import { mountMahjong } from "./mahjong.js";
 import { mountBridge } from "./bridge.js";
@@ -124,6 +127,9 @@ const GAMES = [
   { id: "sevens", cat: "table", icon: "🂧", name: "排七", players: "4 人（可補電腦）", desc: "♠7 先出，接同花色相鄰的牌；A 或 K 出現那排就封口，沒牌可出要自己選一張蓋牌，蓋牌點數少的贏，練習點數", mount: mountSevens() },
   { id: "uno", cat: "table", icon: "🃏", name: "UNO", players: "2～8 人（可加電腦）", desc: "顏色或數字相同就能出，跳過、迴轉、+2、變色、+4，先出完手牌的贏，練習點數", mount: mountUno() },
   { id: "avalon", cat: "table", icon: "🗡️", name: "阿瓦隆", players: "5–10 人（可補電腦）", desc: "好人與壞人的推理：組隊、投票、出任務，沒有計時，按「下一步」才繼續", mount: mountAvalon() },
+  { id: "dixit", cat: "table", icon: "🃏", name: "妙語說書人", players: "3–8 人（可補電腦）", desc: "說書人用一句話形容手上的一張畫，大家出牌混在一起猜；牌全是大笨bot 畫的夢境水墨畫", mount: mountDx },
+  { id: "draw", cat: "table", icon: "🎨", name: "你畫我猜", players: "2–8 人＋電腦", desc: "輪流畫、大家打字搶答；大笨bot 出題、判斷同義詞，也會下場猜，輪到它時拿出自己畫的塗鴉", mount: mountDr },
+  { id: "uc", cat: "table", icon: "🕵️", name: "誰是臥底", players: "4–10 人（可補電腦）", desc: "大家拿到很像但不同的詞，輪流描述、投票找出臥底；詞由大笨bot 即時出題，可選主題", mount: mountUc },
   { id: "stone", cat: "casino", icon: "💎", name: "賭石", players: "1 人", desc: "買整顆原石、一塊塊切開看裡面，每塊各自賣給收購商", mount: mountCasino("stone") },
   { id: "bj", cat: "casino", icon: "🃏", name: "21 點", players: "1 人", desc: "跟莊家比點數，Blackjack 賠 2.5 倍", mount: mountCasino("bj") },
   { id: "pcbuild", cat: "tool", wide: true, icon: "🖥️", name: "配電腦", players: "不限（個人配單）", desc: "原價屋＋欣亞價格對照、相容性檢查、輸入預算自動配單、看價格走勢；也可以直接叫大笨bot幫你配", mount: mountPcBuild },

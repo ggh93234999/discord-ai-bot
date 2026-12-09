@@ -13,6 +13,10 @@ import { handleFarm, recoverFarmPending } from "./games/life/farm.js";
 import { handleMmo, mmoClose, mmoSave, recoverMmoPending } from "./games/mmo/world.js";
 import { handleSv, svClose, tickSv } from "./games/survivors/room.js";
 import { handlePm, pmClose, tickPm } from "./games/pomo/room.js";
+import { handleUc, ucClose, tickUc } from "./games/party/undercover.js";
+import { handleDr, drClose, tickDr } from "./games/party/draw.js";
+import { handleDx, dxClose, tickDx } from "./games/party/dixit.js";
+import { serveParty } from "./games/party/common.js";
 import { handleGacha, handleGachaBoard } from "./games/life/gacha.js";
 import { handleGallery, serveGallery } from "./media/gallery.js";
 import { handlePc, startPc } from "./pcbuild/pcbuild.js";
@@ -276,6 +280,7 @@ const httpServer = http.createServer((req, res) => {
   if (req.url.startsWith("/api/internal/presence")) return servePresence(req, res);
   if (req.url.startsWith("/api/pc/") && handlePc(req, res)) return;
   if (req.url.startsWith("/api/gallery/img/") && serveGallery(req, res)) return;
+  if (req.url.startsWith("/api/party/") && serveParty(req, res)) return;
   if (req.url.startsWith("/api/tv/sub/")) return void serveSub(req, res).then((ok) => { if (!ok) { res.writeHead(404); res.end(); } });
   if (req.url.startsWith("/api/tv/") && serveVideo(req, res)) return;
   if (req.url.startsWith("/api/")) return handleApi(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch {} });
@@ -356,6 +361,11 @@ wss.on("connection", (ws, req) => {
     if (m.t === "gc") { handleGacha(ws, m).catch((e) => console.log("卡冊錯誤", e && e.message)); return; }
     if (m.t === "mo") { handleMmo(ws, m).catch((e) => console.log("江湖錯誤", e && e.stack)); return; }
     if (m.t === "sv") { if ((m.a === "join" || m.a === "auth") && m.token) { const s = getSession(m.token); if (s) { ws.svUid = s.uid; ws.svAuthName = s.name; } } handleSv(ws, m); return; }
+    if (m.t === "uc" || m.t === "dr" || m.t === "dx") {
+      if (m.a === "join" && m.token) { const s = getSession(m.token); if (s) { ws.ptUid = s.uid; ws.ptAuthName = s.name; } }
+      try { (m.t === "uc" ? handleUc : m.t === "dr" ? handleDr : handleDx)(ws, m); } catch (e) { console.log("派對遊戲錯誤", m.t, e && e.stack); }
+      return;
+    }
     if (m.t === "pm") { if ((m.a === "join" || m.a === "auth") && m.token) { const s = getSession(m.token); if (s) { ws.pmUid = s.uid; ws.pmAuthName = s.name; } } handlePm(ws, m); return; }
     if (m.t === "fm") { handleFarm(ws, m).catch((e) => console.log("農場錯誤", e && e.message)); return; }
     if (m.t === "clist") { send(ws, { t: "clist", rooms: [...listRooms(), ...listBoardRooms()] }); return; }     // 旁觀大廳：賭場／牌桌＋棋類
@@ -478,6 +488,7 @@ wss.on("connection", (ws, req) => {
     mmoClose(ws);
     svClose(ws);
     pmClose(ws);
+    ucClose(ws); drClose(ws); dxClose(ws);
     if (ws.multi) { leaveMulti(ws); return; }
     const room = ws.room;
     if (!room) return;
@@ -528,6 +539,7 @@ setInterval(() => {
 setInterval(tickMulti, 1000 / 60);
 setInterval(tickSv, 50);
 setInterval(tickPm, 50);
+setInterval(() => { tickUc(); tickDr(); tickDx(); }, 250);
 setInterval(tickTetris, 60000);
 
 // 心跳：斷線的連線清掉；沒人的房間 10 分鐘後刪除
