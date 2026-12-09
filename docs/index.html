@@ -68,9 +68,9 @@ section[id]{scroll-margin-top:52px}
   background:radial-gradient(closest-side,rgba(95,127,120,.28),rgba(95,127,120,0));filter:blur(8px);z-index:0}
 .hero .wrap{position:relative;z-index:1;display:grid;gap:8px 32px;align-items:center;grid-template-columns:1.25fr .75fr}
 .title{margin:0;font-family:var(--kai);font-weight:400;line-height:1;letter-spacing:0;white-space:nowrap}
-.title .a{display:inline-block;font-size:clamp(96px,22vw,230px);transform:rotate(-5deg) translateY(.02em)}
-.title .b{display:inline-block;font-size:clamp(78px,17.5vw,184px);transform:rotate(7deg) translate(-.06em,.12em);color:#2a2926}
-.title .c{display:inline-block;font-size:clamp(28px,6vw,60px);transform:rotate(-4deg) translate(.1em,.1em);color:var(--ink-2)}
+.title{position:relative;display:inline-block}
+.title .brush{display:block;height:clamp(110px,24vw,250px);width:auto;max-width:100%;mix-blend-mode:multiply}
+.title .c{position:absolute;left:100%;bottom:0;margin-left:-.4em;height:clamp(36px,7vw,72px);width:auto;mix-blend-mode:multiply}
 .lead{margin:.8em 0 0;font-size:clamp(18px,2.4vw,22px);max-width:26em}
 .aside{margin:.2em 0 0;color:var(--ink-2);font-size:15px}
 .mascot{width:100%;max-width:300px;justify-self:center;height:auto;transform:rotate(-3deg);border-radius:50%;box-shadow:0 2px 0 rgba(0,0,0,.25),0 10px 22px rgba(0,0,0,.18)}
@@ -182,7 +182,7 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
   <div class="hero-art" aria-hidden="true"><img src="img/hero.jpg" alt="" width="1400" height="800" fetchpriority="high"></div>
   <div class="wrap">
     <div>
-      <h1 class="title" aria-label="大笨bot"><span class="a" aria-hidden="true">大</span><span class="b" aria-hidden="true">笨</span><span class="c" aria-hidden="true">bot</span></h1>
+      <h1 class="title" aria-label="大笨bot"><img class="brush" src="img/brush-title.png" width="979" height="510" alt="" aria-hidden="true"><img class="c" src="img/brush-bot.png" width="461" height="254" alt="" aria-hidden="true"></h1>
       <p class="lead">一隻住在 Discord 裡的 AI 機器人。會聊天、上網查、放音樂、占卜、畫圖、做 3D，還能開口跟你語音聊天，也陪你下棋打麻將、抽水墨卡。</p>
       <p class="aside">名字取得很老實，有時候真的很笨。</p>
     </div>
