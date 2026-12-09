@@ -8,6 +8,19 @@
 <meta property="og:title" content="大笨bot">
 <meta property="og:description" content="住在 Discord 裡的 AI 機器人。會聊天、放音樂、占卜，也陪你下棋打麻將。名字取得很老實。">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="大笨bot">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:url" content="https://ggh93234999.github.io/discord-ai-bot/">
+<meta property="og:image" content="https://ggh93234999.github.io/discord-ai-bot/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="大笨bot：宣紙上的毛筆字「大笨bot」，右邊是一個蓋著紅印的「笨」字頭貼">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="大笨bot：住在 Discord 裡的 AI 機器人">
+<meta name="twitter:description" content="聊天、查資料、放音樂、占卜，還有棋類、麻將和一堆小遊戲。開源，可以自己架。">
+<meta name="twitter:image" content="https://ggh93234999.github.io/discord-ai-bot/img/og.jpg">
+<link rel="canonical" href="https://ggh93234999.github.io/discord-ai-bot/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"大笨bot","description":"住在 Discord 裡的 AI 機器人，含 Discord Activity 小遊戲","codeRepository":"https://github.com/ggh93234999/discord-ai-bot","license":"https://opensource.org/license/mit","programmingLanguage":["Python","JavaScript"],"inLanguage":"zh-Hant","url":"https://ggh93234999.github.io/discord-ai-bot/"}</script>
 <meta name="theme-color" content="#e9e5d8">
 <script>try{if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("js")}catch(e){}</script>
 <link rel="icon" href="favicon.png" type="image/png">
@@ -38,6 +51,16 @@ a{color:var(--seal);text-decoration-thickness:1px;text-underline-offset:.2em}
 a:focus-visible,button:focus-visible{outline:2px solid var(--seal);outline-offset:3px;border-radius:2px}
 .wrap{width:min(100% - 40px,60rem);margin-inline:auto}
 
+/* ---------- 章節導覽、回到頂端 ---------- */
+.toc{position:sticky;top:0;z-index:30;display:flex;justify-content:center;gap:4px clamp(14px,3vw,30px);padding:9px 16px;overflow-x:auto;white-space:nowrap;
+  background:rgba(233,229,216,.9);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:1px solid rgba(31,30,28,.16);font-size:15px;line-height:1.4}
+.toc a{color:var(--ink-2);text-decoration:none;padding:2px 2px;border-bottom:1px solid transparent}
+.toc a:hover,.toc a:focus-visible{color:var(--seal);border-bottom-color:var(--seal)}
+.toc a.ext{color:var(--seal)}
+section[id]{scroll-margin-top:52px}
+.totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:30;width:44px;height:44px;border-radius:50%;
+  border:1.5px solid var(--ink);background:var(--paper);color:var(--seal);font:22px/1 var(--song);cursor:pointer;box-shadow:0 6px 14px -8px rgba(31,30,28,.6)}
+.totop:hover{background:var(--seal);color:var(--paper)}
 /* ---------- 開頭 ---------- */
 .hero{position:relative;padding:clamp(28px,6vw,72px) 0 clamp(8px,3vw,32px);overflow:hidden}
 .hero::before{ /* 一團暈開的淡墨 */
@@ -120,6 +143,13 @@ h3{margin:0;font-family:var(--kai);font-weight:400;font-size:24px;line-height:1.
   .cards .card:last-child:nth-child(odd) .body{padding:0 12px}
   .cards .card:last-child:nth-child(odd) h3{margin-left:68px}
 }
+/* ---------- 實機畫面 ---------- */
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 28px;margin:0;padding-top:6px}
+.shot{margin:0;padding:9px 9px 16px;background:rgba(255,255,255,.3);border:1px solid rgba(31,30,28,.2);border-radius:3px;box-shadow:0 10px 22px -16px rgba(31,30,28,.55)}
+.shot img{display:block;width:100%;height:auto;border-radius:2px;background:var(--paper-2)}
+.shot figcaption{margin:10px 6px 0;font-size:15.5px;line-height:1.75;color:var(--ink-2)}
+.shot figcaption b{display:block;font-family:var(--kai);font-weight:400;font-size:22px;color:var(--ink);line-height:1.4}
+@media (max-width:720px){.shots{grid-template-columns:1fr;gap:26px}}
 /* ---------- 山水留白：段落之間的霧 ---------- */
 .mist{height:170px;margin-top:clamp(16px,4vw,48px);opacity:.5;mix-blend-mode:multiply;pointer-events:none;
   background:url(img/hero.jpg) var(--bx,0%) var(--by,62%)/1500px auto no-repeat;
@@ -146,6 +176,7 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
 </style>
 </head>
 <body>
+<nav class="toc" aria-label="頁面導覽"><a href="#features">能做什麼</a><a href="#tables">牌桌</a><a href="#play">實機畫面</a><a href="#host">自己架</a><a class="ext" href="https://github.com/ggh93234999/discord-ai-bot">GitHub</a></nav>
 
 <header class="hero">
   <div class="hero-art" aria-hidden="true"><img src="img/hero.jpg" alt="" width="1400" height="800" fetchpriority="high"></div>
@@ -180,7 +211,7 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
 </header>
 
 <main>
-  <section>
+  <section id="features">
     <div class="wrap">
       <h2>它會做的事</h2>
       <p class="intro">私訊它、在頻道 @它、回覆它的訊息，它就會回。其他機器人說的話一律不理，免得兩隻機器人吵個沒完。</p>
@@ -225,7 +256,7 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
   </section>
 
   <div class="mist m1" aria-hidden="true"></div>
-  <section>
+  <section id="tables">
     <div class="wrap">
       <h2>牌桌</h2>
       <p class="intro">在語音頻道按下 Activity，就會開出一個即時同步的遊戲視窗。人不夠的位置可以補電腦，其他人先在旁邊看。</p>
@@ -264,6 +295,19 @@ footer p{margin:0;color:var(--ink-2);font-size:15px}
     </div>
   </section>
 
+  <section id="play">
+    <div class="wrap">
+      <h2>實機畫面</h2>
+      <p class="intro">下面是在 Discord 活動裡實際跑起來的畫面，同桌其他玩家是電腦補位。</p>
+      <div class="shots">
+        <figure class="shot"><img src="img/shot-uc.jpg" width="1000" height="709" loading="lazy" alt="誰是臥底的遊戲畫面：玩家拿到「指甲剪」這個詞，下方是六位玩家，以及依序描述的紀錄"><figcaption><b>誰是臥底</b>每個人拿到一個詞，輪流描述，再投票找出詞不一樣的人。電腦玩家會自己想描述、自己投票。</figcaption></figure>
+        <figure class="shot"><img src="img/shot-draw.jpg" width="1000" height="636" loading="lazy" alt="你畫我猜的遊戲畫面：玩家在畫布上畫了一間房子，右邊是分數和猜題聊天"><figcaption><b>你畫我猜</b>輪流畫、輪流猜。電腦會出圖給你猜，也會看你的畫來猜答案。</figcaption></figure>
+        <figure class="shot"><img src="img/shot-dixit.jpg" width="1000" height="836" loading="lazy" alt="妙語說書人的遊戲畫面：桌上有五張插畫牌，說書人給的提示是「雨中獨奏的孤島」，下方是自己的手牌"><figcaption><b>妙語說書人</b>內建八百多張 AI 畫的插畫牌，說書人用一句話形容一張牌，大家猜是哪一張。手牌張數開局前可以選。</figcaption></figure>
+        <figure class="shot"><img src="img/shot-pomo.jpg" width="1000" height="562" loading="lazy" alt="潑墨江山的遊戲畫面：水墨風格的 3D 場景，角色站在出生點，上方有黑朱兩隊的占地比例條"><figcaption><b>潑墨江山</b>水墨風的 3D 搶地盤遊戲：黑墨、朱砂兩隊（也可以三隊）把山谷塗成自己的顏色，兩分鐘後比誰占得多。</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
   <div class="mist m2" aria-hidden="true"></div>
   <section id="host">
     <div class="wrap">
@@ -297,6 +341,17 @@ cp .env.example .env</code></pre></li>
     <p>這一頁只是介紹，不會連到任何伺服器。</p>
   </div>
 </footer>
+
+<button class="totop" id="totop" type="button" hidden aria-label="回到頂端">↑</button>
+<script>
+(function () {
+  var b = document.getElementById("totop");
+  if (!b) return;
+  function sync() { b.hidden = (window.pageYOffset || document.documentElement.scrollTop) < 900; }
+  window.addEventListener("scroll", sync, { passive: true }); sync();
+  b.addEventListener("click", function () { window.scrollTo({ top: 0 }); });
+})();
+</script>
 
 <script>
 (function () {

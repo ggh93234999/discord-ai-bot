@@ -1,6 +1,16 @@
 # Discord AI 機器人（大笨bot）
 
-👉 **[介紹網頁](https://ggh93234999.github.io/discord-ai-bot/)**：不用看程式碼，直接看大笨bot 能做什麼。
+<p align="center"><a href="https://ggh93234999.github.io/discord-ai-bot/"><img src="docs/img/og.jpg" alt="大笨bot：住在 Discord 裡的 AI 機器人" width="720"></a></p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b1302a"></a>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-5f7f78">
+  <a href="https://ggh93234999.github.io/discord-ai-bot/"><img alt="介紹網頁" src="https://img.shields.io/badge/%E4%BB%8B%E7%B4%B9%E7%B6%B2%E9%A0%81-live-1f1e1c"></a>
+</p>
+
+👉 **[介紹網頁](https://ggh93234999.github.io/discord-ai-bot/)**：不用看程式碼，直接看大笨bot 能做什麼，還有遊戲的實機畫面。
+
+> **English summary.** 大笨bot ("Big Dummy Bot") is a self-hosted Discord bot written in Python (discord.py). It talks to any OpenAI-compatible API (Ollama, LiteLLM, OpenAI, ...): chat with channel history and image input, web search, YouTube music, voice conversation, image/3D generation and Chinese divination. It also ships a Discord Activity (`activity/`, Node.js) with board and card games (chess, xiangqi, mahjong, bridge, Texas hold'em, Avalon, ...), three party games that computer players can fill in for (Undercover, Draw & Guess, Dixit-style storytelling), and solo or team games. The docs are written in Traditional Chinese; start from [快速開始](#快速開始自己架一隻). Code is MIT; the bundled artwork is AI-generated and **non-commercial only**, see [授權](#授權).
 
 讀取頻道的歷史訊息當上下文，用本地模型（例如 Qwen，經 LiteLLM 的 OpenAI 相容 API）回覆。
 機器人本體跑在 Linux 伺服器上（systemd 服務 `discord-bot`），連到你設定的模型 API（`LLM_BASE_URL`）。

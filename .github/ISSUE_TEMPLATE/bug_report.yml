@@ -1,0 +1,39 @@
+name: 回報問題
+description: 機器人或活動小遊戲壞掉、行為不對
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        請**不要**貼 `.env`、token、API 金鑰或伺服器位址。要貼設定就先把這些遮掉。
+        如果是安全問題，請看 [SECURITY.md](https://github.com/ggh93234999/discord-ai-bot/blob/main/SECURITY.md)，不要公開開 issue。
+  - type: dropdown
+    id: area
+    attributes:
+      label: 哪一部分有問題
+      options:
+        - 機器人（聊天、指令、語音、音樂）
+        - Discord Activity 小遊戲
+        - 安裝與設定
+        - 介紹網頁
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 發生了什麼事
+      description: 你做了什麼、預期會怎樣、實際怎樣。有畫面的話貼截圖。
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 錯誤訊息或日誌
+      description: 機器人看 `journalctl -u discord-bot`，活動看 `journalctl -u discord-activity`。貼之前先遮掉金鑰。
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: 環境
+      description: 作業系統、Python／Node 版本、用哪種模型 API（Ollama、LiteLLM、OpenAI…）
