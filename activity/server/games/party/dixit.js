@@ -5,6 +5,7 @@
 // 電腦玩家直接看牌（縮小成 400px 送給會看圖的模型）來說書、出牌、投票；看圖失敗或關掉（PARTY_VISION_MODEL=off）時改用每張牌的中文描述。
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { ENV } from "../../bet.js";
 import { Rooms, auto } from "./rooms.js";
 import { out, llmJson, llmVisionJson, VISION, smallCard, cleanText, shuffle, pick, rint, now, rid, drawImage, saveJpeg, DIRS } from "./common.js";
@@ -18,6 +19,24 @@ const DB = path.join(DIRS.card, "cards.json");
 // ── 牌庫（存檔）
 let cards = [];
 let allCards = [];
+// 隨 repo 附的內建牌庫（dixit-cards/）：啟動時把缺的卡圖和資料補進 data/，別人 clone 下來就能直接玩
+function seedCards() {
+  const SEED = path.join(path.dirname(fileURLToPath(import.meta.url)), "dixit-cards");
+  try {
+    if (!fs.existsSync(path.join(SEED, "cards.json"))) return;
+    const seed = JSON.parse(fs.readFileSync(path.join(SEED, "cards.json"), "utf8"));
+    let have = []; try { have = JSON.parse(fs.readFileSync(DB, "utf8")); } catch {}
+    const ids = new Set(have.map((c) => c.id)); let add = 0;
+    for (const c of seed) {
+      if (ids.has(c.id)) continue;
+      const dst = path.join(DIRS.card, c.id + ".jpg");
+      if (!fs.existsSync(dst)) fs.copyFileSync(path.join(SEED, c.id + ".jpg"), dst);
+      have.push(c); add++;
+    }
+    if (add) { fs.writeFileSync(DB + ".tmp", JSON.stringify(have)); fs.renameSync(DB + ".tmp", DB); console.log("說書人：補入內建牌庫", add, "張"); }
+  } catch (e) { console.log("說書人內建牌庫載入失敗", e.message); }
+}
+seedCards();
 function loadCards() { try { allCards = JSON.parse(fs.readFileSync(DB, "utf8")); } catch { allCards = []; } cards = allCards.filter((c) => c.ok !== false && fs.existsSync(path.join(DIRS.card, c.id + ".jpg"))); }
 loadCards();
 setInterval(loadCards, 60000).unref();          // 檢查完新的一批，一分鐘內就會生效

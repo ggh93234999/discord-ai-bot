@@ -330,6 +330,6 @@ activity/server/
 ## 授權
 
 - **程式碼**：[MIT License](LICENSE)。可以自由使用、修改、拿去架自己的 bot（商用也行），保留版權聲明就好。
-- **圖片素材不在 MIT 範圍內**：`activity/src/` 底下各種 `*-art`、`game-bg`、`icon-art`、`sv/icons`、`mmo/art`，以及 `activity/cards/img`、`docs/img` 等圖片，大多是用 AI 繪圖模型產生的：先用 FLUX.2 [klein] 9B 畫，部分再用 Qwen-Image-Edit 修圖（Qwen-Image-Edit 本身是 [Apache 2.0](https://huggingface.co/Qwen/Qwen-Image-Edit)）。因為底圖是 FLUX 畫的，這些圖依 Black Forest Labs 的 [FLUX Non-Commercial License v2.1](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/main/LICENSE.md) 使用：**只限非商業用途**，也不能拿去訓練跟 FLUX 競爭的模型。要商用的話請換成自己的圖。
+- **圖片素材不在 MIT 範圍內**：`activity/src/` 底下各種 `*-art`、`game-bg`、`icon-art`、`sv/icons`、`mmo/art`，以及 `activity/cards/img`、`docs/img`、`activity/server/games/party/dixit-cards`（妙語說書人內建的 831 張牌，720px 原圖，伺服器第一次啟動會自動補進 `data/` 的牌庫）等圖片，大多是用 AI 繪圖模型產生的：先用 FLUX.2 [klein] 9B 畫，部分再用 Qwen-Image-Edit 修圖（Qwen-Image-Edit 本身是 [Apache 2.0](https://huggingface.co/Qwen/Qwen-Image-Edit)）。因為底圖是 FLUX 畫的，這些圖依 Black Forest Labs 的 [FLUX Non-Commercial License v2.1](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/main/LICENSE.md) 使用：**只限非商業用途**，也不能拿去訓練跟 FLUX 競爭的模型。要商用的話請換成自己的圖。
 - `dbot/ai/divination_data/tarot` 的塔羅牌圖是 1909 年的偉特（Rider-Waite）塔羅（Pamela Colman Smith 繪），屬公有領域。
 - 執行時用到的模型（語言模型、繪圖、語音等）由各自架設的人自行選擇，各依其授權。
