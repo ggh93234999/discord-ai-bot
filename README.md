@@ -40,7 +40,7 @@ cp .env.example .env               # Windows：copy .env.example .env
 | `LLM_BASE_URL` | 模型 API 位址，要含 `/v1`。Ollama：`http://localhost:11434/v1`；LiteLLM：`http://localhost:4000/v1`；OpenAI：`https://api.openai.com/v1` |
 | `LLM_API_KEY` | 模型 API 的金鑰。Ollama 不檢查，隨便填一個非空字串（例如 `ollama`）即可 |
 | `LLM_MODEL` | 模型名稱，要跟 API 那邊的名稱一樣，例如 `qwen3:8b`、`gpt-4o-mini` |
-| `DEEPSEEK_API_KEY` | 選填，只有想用 `/餘額` 查 DeepSeek 餘額才需要 |
+| `LLM_BALANCE_ENDPOINTS` | 選填，`/餘額` 要查的路徑（走 LiteLLM 的轉發），格式 `名稱=路徑`、逗號分開，例如 `DeepSeek=/deepseek/balance,Uncensored=/uncensored/credits`；接在 `LLM_BASE_URL`（去掉 `/v1`）後面，金鑰用 `LLM_API_KEY`（可用 `LLM_BALANCE_BASE`／`LLM_BALANCE_KEY` 另指定）。認得 DeepSeek 格式和 `total_credits` 格式 |
 | `ADMIN_USER_IDS` | 選填，除了機器人擁有者以外，還有誰能用 `/模型` 切模型（Discord 使用者 ID，逗號分隔） |
 
 其他選填設定都有預設值，說明寫在 `.env.example` 裡。
@@ -107,7 +107,7 @@ python bot.py
   - `/模型 [模型名稱]`：看或切換 AI 模型（只有機器人擁有者能切；切之前會先試打一次，選擇存在 state.json）。線上模型（如 deepseek）計費，內容陣列壓成純文字（圖片照送，deepseek 看得懂圖），不送 Ollama 專用參數（keep_alive），但仍會送 reasoning_effort（`REMOTE_REASONING_EFFORT`，預設 none，因為 DeepSeek 不帶參數會思考、多花 3~4 倍費用）；`.env` 可加 `ADMIN_USER_IDS`（逗號分隔）讓其他人也能切、`LOCAL_MODELS`（逗號分隔）標示哪些是本機模型。`/狀態` 會顯示今天和近 7 天各模型的呼叫次數與 token（程式在 `models.py`）
   - `/頻道模型 [模型名稱]`（英文 `/channelmodel`）：只有機器人擁有者能設，讓**這個頻道**固定用另一個模型（試打成功才設定），其他頻道不受影響；填「預設」改回跟全域一樣，不填就列出目前有指定的頻道。討論串沿用上層頻道的設定；沒設的頻道、私訊和 Activity 的圖創區對話都用全域模型。存在 `state.json` 的 `channel_models`（程式在 `models.py`，用 contextvar 把目前頻道傳給 `call_model`）
   - **中英指令共存**：每個中文指令都有一個英文名字的版本（例如 `/播放` = `/play`、`/投票` = `/poll`、`/亂數` = `/random`），做一樣的事；對照表在 `aliases.py` 的 `TABLE`，新增指令時記得在那裡加一行。`/help` 會顯示每個指令的英文名
-  - `/餘額`：查 DeepSeek 帳戶剩多少錢（只有機器人擁有者能查，結果頻道裡大家看得到；需在 `.env` 加 `DEEPSEEK_API_KEY=`，用 DeepSeek 官方的 /user/balance 查）
+  - `/餘額`：查模型服務還剩多少錢（只有機器人擁有者能查，結果頻道裡大家看得到；查哪些路徑由 `.env` 的 `LLM_BALANCE_ENDPOINTS` 設定，走 LiteLLM 的轉發，每個端點各顯示一段）
   - `/help`：看所有指令
   - `/私訊紀錄 [使用者] [則數]`（英文 `/dmlog`）：機器人擁有者專用、只有自己看得到。不填使用者列出最近私訊過機器人的人（記在 `dm_users.json`），指定使用者就讀出他跟機器人的私訊（太長會變成附件）。只看得到傳給機器人的私訊，看不到使用者之間的私訊。`/help` 裡有註明私訊內容擁有者看得到。
   - `/總結 [則數] [重點]`：總結最近的對話（預設 100 則，最多 500）

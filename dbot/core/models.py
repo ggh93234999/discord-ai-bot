@@ -10,6 +10,7 @@
 """
 
 import asyncio
+import json
 import logging
 import os
 import time
@@ -75,7 +76,7 @@ def setup(client: discord.Client, tree: app_commands.CommandTree, st: dict, save
         await interaction.response.defer()
         await interaction.followup.send(await set_channel_model(cid, 模型.strip(), interaction.user.display_name))
 
-    @tree.command(name="餘額", description="查 DeepSeek 帳戶還剩多少錢（只有機器人擁有者能查，結果大家看得到）")
+    @tree.command(name="餘額", description="查模型服務的餘額（走 LiteLLM，只有機器人擁有者能查，結果大家看得到）")
     async def cmd_balance(interaction: discord.Interaction):
         if not await is_admin(interaction.user.id):
             await interaction.response.send_message("只有機器人擁有者可以查餘額。", ephemeral=True)
@@ -204,37 +205,80 @@ async def switch(model: str, who: str) -> str:
     return f"🔁 {who} 把模型從 **{old}** 切換成 **{label(model)}**（試打 {detail}）。{note}"
 
 
-# ---------------------------------------------------------------- 餘額（DeepSeek 官方 API）
+# ---------------------------------------------------------------- 餘額（從 LiteLLM 的轉發路徑查）
+# .env 設定：
+#   LLM_BALANCE_ENDPOINTS  要查的路徑，逗號分開，每項「顯示名稱=路徑」，例如
+#                          DeepSeek=/deepseek/balance,Uncensored=/uncensored/credits
+#                          路徑也可以直接寫完整網址（http 開頭）
+#   LLM_BALANCE_BASE       路徑的前面接哪個位址（選填，預設用 LLM_BASE_URL 去掉結尾的 /v1）
+#   LLM_BALANCE_KEY        帶在 Authorization: Bearer 的金鑰（選填，預設用 LLM_API_KEY）
+# 回傳格式認得兩種：DeepSeek 的 balance_infos、以及 data.total_credits / total_usage；其他格式就直接顯示 JSON。
 
-async def balance_text() -> str:
-    key = os.getenv("DEEPSEEK_API_KEY", "").strip()
-    if not key:
-        return ("還沒設定 DeepSeek 的金鑰。到 DeepSeek 平台建立（或用現有的）API key，"
-                "在 `.env` 加一行 `DEEPSEEK_API_KEY=sk-...`，再重開機器人就能查。")
+def _balance_endpoints() -> list[tuple[str, str]]:
+    base = (os.getenv("LLM_BALANCE_BASE") or os.getenv("LLM_BASE_URL") or "").strip().rstrip("/")
+    if base.endswith("/v1"):
+        base = base[:-3]
+    out = []
+    for item in os.getenv("LLM_BALANCE_ENDPOINTS", "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        name, sep, path = item.partition("=")
+        if not sep:
+            name, path = item.strip("/").split("/")[0], item
+        name, path = name.strip(), path.strip()
+        url = path if path.startswith(("http://", "https://")) else f"{base}/{path.lstrip('/')}"
+        out.append((name, url))
+    return out
+
+
+def _fmt_balance(data) -> str:
+    if isinstance(data, dict) and data.get("balance_infos") is not None:
+        sym = {"CNY": "¥", "USD": "$"}
+        lines = []
+        for b in data.get("balance_infos") or []:
+            cur = b.get("currency", "")
+            lines.append(f"**{sym.get(cur, '')}{b.get('total_balance')} {cur}**"
+                         f"（儲值 {b.get('topped_up_balance')}，贈送 {b.get('granted_balance')}）")
+        if not lines:
+            return "查不到餘額資料。"
+        ok = "✅ 可正常使用" if data.get("is_available") else "⚠️ 餘額不足，API 目前不能呼叫"
+        return "\n".join(lines) + "\n" + ok
+    d = data.get("data") if isinstance(data, dict) else None
+    if isinstance(d, dict) and "total_credits" in d:
+        try:
+            total, used = float(d["total_credits"]), float(d.get("total_usage") or 0)
+            return f"**${total - used:.2f}**"
+        except (TypeError, ValueError):
+            pass
+    return "```json\n" + json.dumps(data, ensure_ascii=False)[:600] + "\n```"
+
+
+async def _balance_one(name: str, url: str, key: str) -> str:
     try:
-        async with _client.http_session.get("https://api.deepseek.com/user/balance",
-                                            headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+        async with _client.http_session.get(url, headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
                                             timeout=aiohttp.ClientTimeout(total=15)) as r:
             data = await r.json(content_type=None)
-            if r.status == 401:
-                return "❌ DeepSeek 說金鑰無效（401），檢查 `.env` 的 `DEEPSEEK_API_KEY`。"
+            if r.status in (401, 403):
+                return f"❌ {name}：金鑰沒有權限（HTTP {r.status}），檢查 `LLM_BALANCE_KEY` / `LLM_API_KEY`。"
+            if r.status == 404:
+                return f"❌ {name}：找不到這個路徑（404），檢查 LiteLLM 有沒有設這條轉發。"
             if r.status != 200:
-                return f"❌ 查詢失敗：HTTP {r.status}　{str(data)[:200]}"
+                return f"❌ {name}：HTTP {r.status}　{str(data)[:200]}"
     except asyncio.TimeoutError:
-        return "❌ 連 DeepSeek 逾時，等一下再試。"
+        return f"❌ {name}：連線逾時，等一下再試。"
     except Exception as e:
-        return f"❌ 查詢失敗：{type(e).__name__}：{e}"
-    infos = data.get("balance_infos") or []
-    if not infos:
-        return "查不到餘額資料。"
-    sym = {"CNY": "¥", "USD": "$"}
-    lines = []
-    for b in infos:
-        cur = b.get("currency", "")
-        lines.append(f"**{sym.get(cur, '')}{b.get('total_balance')} {cur}**"
-                     f"（儲值 {b.get('topped_up_balance')}，贈送 {b.get('granted_balance')}）")
-    status = "✅ 可正常使用" if data.get("is_available") else "⚠️ 餘額不足，API 目前不能呼叫"
-    return "💰 DeepSeek 餘額\n" + "\n".join(lines) + f"\n{status}"
+        return f"❌ {name}：{type(e).__name__}：{e}"
+    return f"💰 {name}\n{_fmt_balance(data)}"
+
+
+async def balance_text() -> str:
+    eps = _balance_endpoints()
+    if not eps:
+        return ("還沒設定要查哪裡。在 `.env` 加一行，例如 "
+                "`LLM_BALANCE_ENDPOINTS=DeepSeek=/deepseek/balance,Uncensored=/uncensored/credits`，再重開機器人。")
+    key = (os.getenv("LLM_BALANCE_KEY") or os.getenv("LLM_API_KEY") or "").strip()
+    return "\n\n".join(await asyncio.gather(*[_balance_one(n, u, key) for n, u in eps]))
 
 
 # ---------------------------------------------------------------- 用量
