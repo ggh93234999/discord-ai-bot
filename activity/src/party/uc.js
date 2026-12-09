@@ -17,6 +17,7 @@ export function mountUc(root, { env, back }) {
     ui.timer.set(st.left || 0);
     const me = st.you, ph = st.phase;
     ui.sub.textContent = ph === "lobby" ? "大廳" : ph === "gen" ? "出題中…" : ph === "over" ? "結束" : `第 ${st.round} 輪・${ph === "desc" ? "輪流描述" : ph === "vote" ? "投票" : "公布結果"}`;
+    ui.endBtn(me >= 0 && ph !== "lobby" && ph !== "gen" && ph !== "over", () => net.send({ a: "end" }));
     if (ph === "lobby") return renderLobby();
     // 輸入框存在時不要整個重畫，免得打到一半被洗掉
     const key = `${ph}|${st.round}|${st.speaker}|${me}`;
@@ -41,7 +42,7 @@ export function mountUc(root, { env, back }) {
       const lo = st.lastOut;
       action = `<div class="pt-box"><p class="pt-banner${lo && lo.i >= 0 && lo.role !== "civ" ? " seal" : ""}">${!lo || lo.i < 0 ? "平票，這輪沒有人出局" : `${pname(lo.i)} 出局，他是${ROLE[lo.role]}`}</p>${voteTable(st.history[st.history.length - 1])}</div>`;
     } else if (ph === "over") {
-      action = `<div class="pt-box"><p class="pt-banner seal">${st.winner === "civ" ? "平民獲勝！" : "臥底獲勝！"}</p>
+      action = `<div class="pt-box"><p class="pt-banner seal">${st.early ? "提前結束" : st.winner === "civ" ? "平民獲勝！" : "臥底獲勝！"}</p>
         <p style="text-align:center;font-size:18px">平民的詞：<b>${esc(st.civ)}</b>　臥底的詞：<b>${esc(st.spy)}</b>　<span class="pt-hint">（主題：${esc(st.topic)}）</span></p>
         <div class="pt-row" style="justify-content:center;margin-top:8px"><button class="pt-btn small again" type="button">再來一局</button></div></div>`;
     }

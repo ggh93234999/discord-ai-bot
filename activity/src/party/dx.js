@@ -3,7 +3,7 @@ import { esc, connect, shell, lobbyList, seg, imgUrl } from "./party.js";
 
 export function mountDx(root, { env, back }) {
   const ui = shell(root, "dx", "妙語說書人", "連線中…", "dixit");
-  let st = null, zoom = null;
+  let st = null, zoom = null, lastHtml = "";
   const net = connect(env, "dx", (m) => {
     if (m.a === "state") { st = m; render(); }
     else if (m.a === "err") ui.toast(m.text, 4000);
@@ -17,6 +17,7 @@ export function mountDx(root, { env, back }) {
     const ph = st.phase, me = st.you;
     ui.timer.set(["tell", "play", "vote", "score"].includes(ph) ? st.left : 0);
     ui.sub.textContent = ph === "lobby" ? "大廳" : ph === "over" ? "結束" : `第 ${st.roundNo} 回・說書人 ${st.players[st.teller]?.name || ""}`;
+    ui.endBtn(me >= 0 && ph !== "lobby" && ph !== "over", () => net.send({ a: "end" }));
     if (ph === "lobby") return renderLobby();
     const iTell = me === st.teller;
     let head = "", table = "";
@@ -38,12 +39,18 @@ export function mountDx(root, { env, back }) {
     }
     if (ph === "over") {
       const top = st.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score);
-      head = `<p class="pt-banner seal">${st.winner.map((i) => pn(i)).join("、")} 獲勝！</p>` + (st.last ? `<p class="clue small">最後一回：「${esc(st.last.clue)}」</p>` : "");
+      head = `<p class="pt-banner seal">${st.early ? "提前結束，目前最高分：" : ""}${st.winner.map((i) => pn(i)).join("、")}${st.early ? "" : " 獲勝！"}</p>` + (st.last ? `<p class="clue small">最後一回：「${esc(st.last.clue)}」</p>` : "");
       table += `<div class="pt-row" style="justify-content:center;margin-bottom:12px"><button class="pt-btn small again" type="button">再來一局</button></div>`;
     }
     const score = st.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score).map((p) => `<li class="${p.i === me ? "me" : ""}"><span>${esc(p.name)}${p.i === st.teller && ph !== "over" ? " 🖌" : ""}${p.off ? "<span class='pt-tag'>離線</span>" : ""}</span><span class="s">${p.score}${st.last && ph === "score" && st.last.gain[p.i] ? `（+${st.last.gain[p.i]}）` : ""}</span></li>`).join("");
     const hand = ph === "over" ? "" : me >= 0 && st.hand.length ? `<div class="handbar"><div class="pt-hint">你的手牌 ${st.hand.length} 張（點一下放大）</div><div class="cards" style="--hn:${st.hand.length}">${st.hand.map((c) => `<button class="cd${c.id === st.myPlay ? " sel" : ""}" type="button" data-id="${c.id}" data-hand="1"><img src="${U(c)}" alt="手牌" loading="lazy"></button>`).join("")}</div></div>` : me < 0 ? `<p class="pt-hint">你在旁觀。</p>` : "";
-    ui.main.innerHTML = `<div class="pt-grid"><div>${head}${table}</div><div class="pt-box"><h2>分數（${st.cfg.target} 分獲勝）</h2><ul class="pt-score">${score}</ul></div></div>${hand}`;
+    const html = `<div class="pt-grid"><div>${head}${table}</div><div class="pt-box"><h2>分數（${st.cfg.target} 分獲勝）</h2><ul class="pt-score">${score}</ul></div></div>${hand}`;
+    if (html !== lastHtml) {                       // 內容沒變就不重畫；要重畫時記住手牌／桌上牌的橫向捲動和頁面捲動，畫完還原，免得滑到一半被拉回最前面
+      const sx = [...ui.main.querySelectorAll(".cards")].map((e) => e.scrollLeft), sy = window.scrollY;
+      ui.main.innerHTML = html; lastHtml = html;
+      ui.main.querySelectorAll(".cards").forEach((e, k) => { if (sx[k]) e.scrollLeft = sx[k]; });
+      if (window.scrollY !== sy) window.scrollTo(0, sy);
+    }
     if (zoom) { const z = ui.el.querySelector(".zoom"); if (!z || zoom.ph !== st.phase || zoom.act !== st.myPlay + "|" + st.myVote) openZoom(zoom.id, zoom.hand); }
   }
   function scoreLine(L) {
@@ -87,6 +94,7 @@ export function mountDx(root, { env, back }) {
   });
   function renderLobby() {
     const dis = st.you < 0, c = st.cfg, ready = st.pool >= st.poolNeed;
+    lastHtml = "";
     ui.main.innerHTML = `<div class="pt-box"><h2>妙語說書人</h2><p class="pt-hint">每回有一位說書人，挑一張手牌、說一句話形容它（可以是一個詞、一句詩、一種感覺）。其他人從手牌挑一張最像這句話的蓋出去，洗勻翻開後大家猜哪張是說書人的。全部人都猜中或都沒猜中，說書人 0 分；所以提示不能太直白也不能太難。牌全是大笨bot 畫的。</p><p class="pt-hint">第一次玩？按右上角「📖 規則」看完整玩法和計分。</p></div>
       <div class="pt-box"><h2>玩家</h2>${lobbyList(st)}</div>
       <div class="pt-box"><h2>設定</h2>

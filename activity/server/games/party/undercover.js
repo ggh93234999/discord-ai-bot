@@ -160,7 +160,7 @@ function view(r, ws) {
       role: g && (over || (g.ps[i] && !g.ps[i].alive)) ? g.ps[i].role : null, word: g && over ? g.ps[i].word : null })) };
   if (g) {
     Object.assign(v, { round: g.round, descs: g.descs, left: Math.max(0, g.deadline - now()), speaker: r.phase === "desc" ? g.order[g.turn] : -1, order: g.order,
-      voted: Object.keys(g.votes).map(Number), pk: g.pk, lastOut: g.lastOut, winner: g.winner, topic: g.topic, history: g.history });
+      voted: Object.keys(g.votes).map(Number), pk: g.pk, lastOut: g.lastOut, winner: g.winner, early: !!g.early, topic: g.topic, history: g.history });
     if (me >= 0 && g.ps[me]) { v.myWord = g.ps[me].word; v.blank = g.ps[me].role === "blank"; v.myVote = g.votes[me]; }
     if (over) { v.civ = g.civ; v.spy = g.spy; }
   }
@@ -182,6 +182,7 @@ export function handleUc(ws, m) {
   } else if (m.a === "start" && r.phase === "lobby" && me >= 0) { start(r).catch((e) => { console.log("臥底開局錯誤", e); r.phase = "lobby"; push(r); }); return; }
   else if (m.a === "desc" && me >= 0) { const err = submitDesc(r, me, m.text); if (err) out(ws, T, { a: "err", text: err }); return; }
   else if (m.a === "vote" && me >= 0) { castVote(r, me, Number(m.i)); return; }
+  else if (m.a === "end" && r.g && me >= 0 && !["lobby", "gen", "over"].includes(r.phase)) { r.g.winner = "none"; r.g.early = true; r.g.deadline = 0; r.phase = "over"; }
   else if (m.a === "again" && r.phase === "over") { r.phase = "lobby"; r.g = null; rooms.dropBots(r); }
   push(r);
 }

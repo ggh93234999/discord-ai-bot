@@ -33,13 +33,20 @@ export function timer(el) {
 // 外框：標題列＋內容
 export function shell(root, cls, title, sub, rulesKey) {
   root.innerHTML = `<div class="pt ${cls}">
-    <header class="pt-top"><button class="pt-back" type="button">← 選單</button><div class="pt-ttl"><b>${title}</b><span class="pt-sub">${sub}</span></div><span class="pt-timer"></span></header>
+    <header class="pt-top"><button class="pt-back" type="button">← 選單</button><div class="pt-ttl"><b>${title}</b><span class="pt-sub">${sub}</span></div><button class="pt-end" type="button" hidden>結束</button><span class="pt-timer"></span></header>
     <main class="pt-main"></main>
     <div class="pt-conn" hidden>連線中…</div><div class="pt-toast" hidden></div>
   </div>`;
   const el = root.querySelector(".pt");
   if (rulesKey) attachRules(el, rulesKey);
-  return { el, main: el.querySelector(".pt-main"), conn: el.querySelector(".pt-conn"), timer: timer(el.querySelector(".pt-timer")), back: el.querySelector(".pt-back"), sub: el.querySelector(".pt-sub"),
+  const endB = el.querySelector(".pt-end");
+  let endH = 0, endFn = null;
+  endB.onclick = () => {
+    if (endB.dataset.sure) { clearTimeout(endH); delete endB.dataset.sure; endB.textContent = "結束"; endB.hidden = true; endFn && endFn(); return; }
+    endB.dataset.sure = "1"; endB.textContent = "確定？";
+    endH = setTimeout(() => { delete endB.dataset.sure; endB.textContent = "結束"; }, 4000);
+  };
+  return { el, endBtn(show, fn) { endFn = fn; if (!show && endB.dataset.sure) { clearTimeout(endH); delete endB.dataset.sure; endB.textContent = "結束"; } endB.hidden = !show; }, main: el.querySelector(".pt-main"), conn: el.querySelector(".pt-conn"), timer: timer(el.querySelector(".pt-timer")), back: el.querySelector(".pt-back"), sub: el.querySelector(".pt-sub"),
     toast(text, ms = 2600) { const t = el.querySelector(".pt-toast"); t.textContent = text; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, ms); } };
 }
 

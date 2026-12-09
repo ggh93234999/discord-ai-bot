@@ -219,7 +219,7 @@ function view(r, ws) {
     watchers: [...r.clients].filter((w) => !r.players.some((p) => p.ws === w)).length,
     players: r.players.map((p, i) => ({ name: p.name, bot: p.bot, off: p.off, score: p.score || 0, done: g ? (r.phase === "play" ? !!g.played[i] : r.phase === "vote" ? !!g.votes[i] : false) : false })) };
   if (g) {
-    Object.assign(v, { teller: g.teller, clue: g.clue, left: Math.max(0, g.deadline - now()), roundNo: g.roundNo, winner: g.winner,
+    Object.assign(v, { teller: g.teller, clue: g.clue, left: Math.max(0, g.deadline - now()), roundNo: g.roundNo, winner: g.winner, early: !!g.early,
       hand: me >= 0 ? r.players[me].hand.map((id) => ({ id, url: url(id) })) : [],
       myPlay: me >= 0 ? g.played[me] || null : null, myVote: me >= 0 ? g.votes[me] || null : null,
       table: r.phase === "vote" || r.phase === "score" || r.phase === "over" ? g.table.map((id) => ({ id, url: url(id) })) : [],
@@ -245,6 +245,7 @@ export function handleDx(ws, m) {
   else if (m.a === "play" && g && me >= 0) { play(r, me, String(m.id)); return; }
   else if (m.a === "vote" && g && me >= 0) { vote(r, me, String(m.id)); return; }
   else if (m.a === "next" && g && r.phase === "score" && me >= 0) { g.ready.add(me); if (rooms.humans(r).filter((p) => !p.off).every((p) => g.ready.has(r.players.indexOf(p)))) g.deadline = 0; }
+  else if (m.a === "end" && g && me >= 0 && !["lobby", "gen", "over"].includes(r.phase)) { const top = Math.max(...r.players.map((q) => q.score || 0)); g.winner = r.players.map((q, k) => ((q.score || 0) === top ? k : -1)).filter((k) => k >= 0); g.early = true; g.deadline = 0; r.phase = "over"; }
   else if (m.a === "again" && r.phase === "over") { r.phase = "lobby"; r.g = null; rooms.dropBots(r); }
   push(r);
 }

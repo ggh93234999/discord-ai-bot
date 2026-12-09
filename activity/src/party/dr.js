@@ -10,8 +10,7 @@ export function mountDr(root, { env, back }) {
   <div class="gamev" hidden><div class="pt-grid">
     <div>
       <div class="wordbar"><span class="w"></span><span class="pt-hint info"></span></div>
-      <div class="choose" hidden></div>
-      <div class="stage"><canvas></canvas><img alt="大笨bot 的畫" hidden><div class="tiles" hidden></div></div>
+      <div class="stage"><canvas></canvas><img alt="大笨bot 的畫" hidden><div class="tiles" hidden></div><div class="choose" hidden></div></div>
       <div class="tools" hidden>
         ${COLORS.map((c, i) => `<button class="col" type="button" data-col="${c}" style="background:${c}" aria-label="顏色" aria-pressed="${i === 0}"></button>`).join("")}
         <button type="button" data-col="eraser" aria-pressed="false">橡皮擦</button>
@@ -97,6 +96,7 @@ export function mountDr(root, { env, back }) {
     const ph = st.phase;
     ui.timer.set(ph === "draw" || ph === "choose" || ph === "wait" ? st.left : 0);
     ui.sub.textContent = ph === "lobby" ? "大廳" : ph === "over" ? "結束" : `第 ${st.round}/${st.rounds} 輪・${st.players[st.drawer]?.name || ""} 畫`;
+    ui.endBtn(st.you >= 0 && ph !== "lobby" && ph !== "over", () => net.send({ a: "end" }));
     $(".lobbyv").hidden = ph !== "lobby"; $(".gamev").hidden = ph === "lobby";
     if (ph === "lobby") return renderLobby();
     const me = st.you, drawer = st.drawer, iDraw = me === drawer;
@@ -123,7 +123,7 @@ export function mountDr(root, { env, back }) {
     if (atBottom) chat.scrollTop = chat.scrollHeight;
     const res = $(".result");
     res.hidden = ph !== "over";
-    if (ph === "over") res.innerHTML = `<p class="pt-banner seal">${esc(sorted[0].name)} 拿下第一！</p><div class="pt-row" style="justify-content:center"><button class="pt-btn small again" type="button">再來一局</button></div>`;
+    if (ph === "over") res.innerHTML = `<p class="pt-banner seal">${st.early ? `提前結束，目前最高分：${esc(sorted[0].name)}` : `${esc(sorted[0].name)} 拿下第一！`}</p><div class="pt-row" style="justify-content:center"><button class="pt-btn small again" type="button">再來一局</button></div>`;
   }
   ui.main.addEventListener("click", (e) => { const b = e.target.closest(".again"); if (b) net.send({ a: "again" }); });
   function renderLobby() {

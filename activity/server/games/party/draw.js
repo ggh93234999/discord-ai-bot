@@ -57,8 +57,10 @@ async function start(r) {
   const turns = [];
   for (let k = 0; k < r.cfg.rounds; k++) for (const i of drawers) turns.push({ i, round: k + 1 });
   r.g = { turns, t: -1, pool: [], used: [], jobs: [], chat: [], strokes: [], guessed: [], word: "", choices: [], deadline: 0, hints: 0, reveal: [], botAt: {}, busy: new Set(), wrong: [] };
+  const g0 = r.g;
   r.phase = "choose"; push(r);
   await refillWords(r);
+  if (r.g !== g0 || r.phase === "over") return;          // 出題期間已被提前結束（或重開），不要再往下接
   for (const tn of turns) if (r.players[tn.i].bot) { const x = lib.shift(); tn.job = x ? { word: x.word, topic: x.topic, img: `api/party/dr/${x.id}.jpg` } : { fail: true }; }
   nextTurn(r);
 }
@@ -188,7 +190,7 @@ function view(r, ws) {
   const iDraw = tn ? tn.i : -1, knows = g && (me === iDraw || g.guessed.includes(me) || r.phase === "reveal" || r.phase === "over");
   const v = { a: "state", phase: r.phase, cfg: r.cfg, topics: DR_TOPICS, you: me, watchers: [...r.clients].filter((w) => !r.players.some((p) => p.ws === w)).length,
     players: r.players.map((p, i) => ({ name: p.name, bot: p.bot, off: p.off, score: p.score || 0, got: g ? g.guessed.includes(i) : false })) };
-  if (g) Object.assign(v, { turn: g.t, turns: g.turns.length, round: tn ? tn.round : 0, rounds: r.cfg.rounds, drawer: iDraw, left: Math.max(0, g.deadline - now()), total: r.cfg.time * 1000,
+  if (g) Object.assign(v, { early: !!g.early, turn: g.t, turns: g.turns.length, round: tn ? tn.round : 0, rounds: r.cfg.rounds, drawer: iDraw, left: Math.max(0, g.deadline - now()), total: r.cfg.time * 1000,
     word: knows ? g.word : "", mask: maskOf(g), topic: g.topic || "", choices: me === iDraw && r.phase === "choose" ? g.choices.map((c) => c.w) : null,
     botImg: g.botImg, elapsed: g.t0 ? now() - g.t0 : 0,
     chat: g.chat.filter((c) => !c.secret || knows).slice(-40).map((c) => ({ ...c, name: c.i !== undefined ? r.players[c.i]?.name : undefined })) });
@@ -233,6 +235,7 @@ export function handleDr(ws, m) {
   else if (m.a === "pick" && g && r.phase === "choose" && me === tn.i) { const c = g.choices[Number(m.i)] || g.choices[0]; if (c) beginDraw(r, c.w, c.topic); return; }
   else if (m.a === "g" && g && me >= 0) { guess(r, me, m.text); return; }
   else if (m.a === "skip" && g && r.phase === "draw" && me === tn.i) { endTurn(r); return; }
+  else if (m.a === "end" && g && me >= 0 && !["lobby", "gen", "over"].includes(r.phase)) { g.early = true; g.deadline = 0; r.phase = "over"; }
   else if (m.a === "again" && r.phase === "over") { r.phase = "lobby"; r.g = null; rooms.dropBots(r); }
   push(r);
 }
