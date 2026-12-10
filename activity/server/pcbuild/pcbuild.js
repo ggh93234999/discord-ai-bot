@@ -74,9 +74,9 @@ export function parseCool(html) {
         if (t[1] !== undefined) { grp = decodeEnt(t[1]); continue; }
         if (/disabled/i.test(t[2]) || COOL_SKIP.test(grp)) continue;
         const text = decodeEnt(t[3]).trim();
-        const pm = text.match(/,\s*\$(\d+)/);
+        const pm = text.match(/,\s*\$(\d+)(?:\s*↘\s*\$(\d+))?/);          // 「$13000↘$7200」＝原價 13000、現在特價 7200，要用後面那個
         if (!pm) continue;
-        const price = +pm[1];
+        const price = +(pm[2] || pm[1]);
         if (!(price > 0)) continue;
         const head = text.slice(0, pm.index);
         const nm = head.match(/^[｛{]([^｝}]+)[｝}]\s*(.*)$/);
