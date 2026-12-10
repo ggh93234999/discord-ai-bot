@@ -159,22 +159,35 @@ async function cardParts(list) {
   for (let k = 0; k < list.length; k++) parts.push(`第 ${k + 1} 張：`, await smallCard(list[k]));
   return parts;
 }
+const CLUE_STYLES = [
+  "一句成語或改過的成語", "一句歌詞或詩句的感覺（不要照抄原文）", "只用一個詞", "一個動作", "一句反話或反諷", "一種心情或身體感覺",
+  "一個疑問句", "一個聲音或氣味", "一句俗諺或老人家的口頭禪", "一句電影或小說裡會出現的台詞", "一個看似無關、但細想有關的物件",
+  "一個比喻（像…一樣）", "一個時間或季節的感覺", "故事的開頭或結尾那一句", "一個很具體的小場景（不描述圖裡有的東西）", "一個人物會說的內心話",
+];
+function tellRule(r) {
+  const g = r.g, hist = g.clueHist || (g.clueHist = []), recent = hist.slice(-3).map((x) => x.s);
+  const style = pick(CLUE_STYLES.filter((x) => !recent.includes(x)));
+  g.curStyle = style;
+  const used = hist.slice(-8).map((x) => x.c);
+  return `這次的提示風格：${style}。挑一張，照這個風格寫一句提示（2～14 字）。要拐彎：不要提到畫面上看得到的東西或顏色，改從它引發的聯想、情緒、故事或反差下手，讓人猜得到的只有少數幾個（最好 1～2 人猜中；全部猜中或沒人猜中，說書人都 0 分）。${used.length ? `不要重複或雷同本局用過的提示：${used.join("、")}。` : ""}輸出 {"card":編號,"clue":"…"}`;
+}
+function noteClue(r, clue) { const g = r.g; (g.clueHist || (g.clueHist = [])).push({ c: clue, s: g.curStyle || "" }); }
 async function botTell(r, i) {
   const p = r.players[i];
   if (VISION) try {
     const j = await llmVisionJson("你在玩「妙語說書人（Dixit）」，當說書人。只輸出 JSON。",
       ["以下是你的手牌：", ...(await cardParts(p.hand)),
-        `\n仔細看每張圖，挑一張，用一句詩意、有聯想空間的話形容它（2～12 字，可以是成語、歌詞、心情、聯想），不要直接描述畫面上的東西（全部人都猜中你 0 分），也不要玄到沒人懂（沒人猜中也 0 分）。輸出 {"card":編號,"clue":"…"}`],
-      { temperature: 1.0, maxTokens: 120 });
+        `\n仔細看每張圖。${tellRule(r)}`],
+      { temperature: 1.2, maxTokens: 140 });
     const k = Number(j.card) - 1, clue = cleanText(j.clue, 30);
-    if (p.hand[k] && clue) return [p.hand[k], clue];
+    if (p.hand[k] && clue) { noteClue(r, clue); return [p.hand[k], clue]; }
   } catch (e) { console.log("說書人看圖失敗，改用文字", e.message); }
   try {
     const j = await llmJson("你在玩「妙語說書人（Dixit）」，當說書人。只輸出 JSON。",
-      `你的手牌：\n${p.hand.map((id, k) => `${k + 1}. ${desc(id)}`).join("\n")}\n挑一張，用一句詩意、有聯想空間的話形容它（2～12 字，可以是成語、歌詞、感覺），不要太直白（全部人都猜中你 0 分），也不要太難（沒人猜中也 0 分）。輸出 {"card":編號,"clue":"…"}`,
-      { temperature: 1.0, maxTokens: 120 });
+      `你的手牌：\n${p.hand.map((id, k) => `${k + 1}. ${desc(id)}`).join("\n")}\n${tellRule(r)}`,
+      { temperature: 1.2, maxTokens: 140 });
     const k = Number(j.card) - 1, clue = cleanText(j.clue, 30);
-    if (p.hand[k] && clue) return [p.hand[k], clue];
+    if (p.hand[k] && clue) { noteClue(r, clue); return [p.hand[k], clue]; }
   } catch {}
   const id = pick(p.hand); return [id, pick(["夢裡見過", "回不去的地方", "等待", "秘密", "很久以前", "另一個世界"])];
 }
