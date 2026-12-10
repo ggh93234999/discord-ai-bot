@@ -232,6 +232,15 @@ async def run_tool(name: str, args_json: str, msg: discord.Message | None = None
             if not imagegen.channel_ok(msg.channel):
                 return imagegen.NSFW_ONLY_REPLY
             return await imagegen.submit(runtime.client.http_session, args, msg.author.id, imagegen.say_for_message(msg), msg.content or "", imagegen.edit_key(args.get("edit_quality")))
+        if name == "draw_image_hq":
+            if msg is None:
+                return "這裡不能畫圖。"
+            if not imagegen.channel_ok(msg.channel):
+                return imagegen.NSFW_ONLY_REPLY
+            if not imagegen.hq_enabled():
+                return "精細畫圖目前沒開（沒有設定最高畫質的模型）。"
+            hq_args = {"prompt": args.get("prompt"), "shape": args.get("shape"), "quality": imagegen.HQ_KEY, "scale": "normal"}
+            return await imagegen.submit(runtime.client.http_session, hq_args, msg.author.id, imagegen.say_for_message(msg), msg.content or "")
         if name == "make_video":
             if msg is None:
                 return "這裡不能做影片。"
@@ -268,6 +277,18 @@ async def run_tool(name: str, args_json: str, msg: discord.Message | None = None
                 return "最近沒有上網找到的圖（超過 30 分鐘會清掉），請先用 web_image 找圖，或把圖片傳上來。"
             return await imagegen.submit_edit(runtime.client.http_session, args.get("prompt", ""), images, msg.author.id, imagegen.say_for_message(msg), msg.content or "",
                                             imagegen.edit_key(args.get("edit_quality")))
+        if name == "edit_image_hq":
+            if msg is None:
+                return "這裡不能改圖。"
+            if not imagegen.channel_ok(msg.channel):
+                return imagegen.NSFW_ONLY_REPLY
+            if not imagegen.hq_edit_enabled():
+                return "精細改圖目前沒開（沒有設定最高畫質的改圖模型）。"
+            images = webimg.recall(msg.channel.id) if args.get("use_found") else await imagegen.collect_images(msg)
+            if args.get("use_found") and not images:
+                return "最近沒有上網找到的圖（超過 30 分鐘會清掉），請先用 web_image 找圖，或把圖片傳上來。"
+            return await imagegen.submit_edit(runtime.client.http_session, args.get("prompt", ""), images, msg.author.id, imagegen.say_for_message(msg), msg.content or "",
+                                            imagegen.HQ_EDIT_KEY)
         if name == "web_image":
             if msg is None:
                 return "這裡不能抓圖。"
@@ -310,6 +331,10 @@ def tool_status(name: str, args_json: str) -> str:
         return music.tool_status(args)
     if name in ("draw_image", "edit_image"):
         return imagegen.tool_status(args)
+    if name == "draw_image_hq":
+        return imagegen.tool_status({**args, "quality": imagegen.HQ_KEY})
+    if name == "edit_image_hq":
+        return imagegen.tool_status({"edit_quality": imagegen.HQ_EDIT_KEY})
     if name == "make_sound":
         return sfxgen.tool_status(args)
     if name == "make_video":

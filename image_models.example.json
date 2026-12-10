@@ -63,6 +63,13 @@
       "eta": 100,
       "timeout": 900,
       "hint": "圖要加字或改字（招牌、標語、海報字、對話框文字），或使用者要求高品質、精修時用"
+    },
+    "high": {
+      "model": "edit-flux",
+      "label": "最高畫質",
+      "eta": 600,
+      "timeout": 1800,
+      "hint": "只有使用者明確說要「最高畫質」「精細改圖」才用，很久"
     }
   },
   "prompt_writer": "prompt-writer",

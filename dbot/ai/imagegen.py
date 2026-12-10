@@ -117,6 +117,68 @@ TOOL = {
 }
 
 
+# ---- 精細畫圖：另一個獨立工具，預設「不會」出現在任何頻道，只有用 /頻道工具 把 draw_image_hq 加進某個頻道才有。
+# 固定用 image_models.json 裡的 HQ_KEY 那一檔（預設 "high"＝FLUX，很慢但很細）。.env 的 IMAGE_HQ_QUALITY 可以改成別的畫質代號。
+HQ_KEY = (os.environ.get("IMAGE_HQ_QUALITY") or "high").strip()
+
+
+def hq_enabled() -> bool:
+    return enabled() and HQ_KEY in GEN
+
+
+HQ_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "draw_image_hq",
+        "description": (
+            "精細畫圖：用最高畫質的模型慢慢畫一張很精細的圖（細節、光影、質感都比一般畫圖好），要等好幾分鐘（約 "
+            + _eta_text(GEN[HQ_KEY]["eta"] if HQ_KEY in GEN else 600) + "），畫好後程式會自動貼出來。"
+            "使用者要畫圖就呼叫，不用特地問；呼叫後只簡短回一句「在畫了，精細版要等幾分鐘」，不要說已經畫好、不要描述圖的內容。"
+            "【不能畫】涉及未成年人的性暗示或色情內容（一律拒絕，不要呼叫工具）。"
+            "prompt 請用英文寫，先把使用者的意思翻成英文，再補成具體的畫面描述：主體、動作、場景、風格、光線、構圖、質感。"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "description": "要畫的畫面描述（英文，具體）"},
+                "shape": {"type": "string", "enum": ["square", "landscape", "portrait"], "description": "square 正方形（預設）、landscape 橫式（風景、桌布）、portrait 直式（手機桌布、人物全身）"},
+            },
+            "required": ["prompt"],
+        },
+    },
+}
+
+
+# 精細改圖：跟精細畫圖一樣是獨立工具，預設不給任何頻道，只有 /頻道工具 勾了 edit_image_hq 的頻道才有。
+# 固定用 image_models.json 的 edit 裡 HQ_EDIT_KEY 那一檔（預設 "high"＝edit-flux）；.env 的 IMAGE_HQ_EDIT_QUALITY 可改。
+HQ_EDIT_KEY = (os.environ.get("IMAGE_HQ_EDIT_QUALITY") or "high").strip()
+
+
+def hq_edit_enabled() -> bool:
+    return enabled() and HQ_EDIT_KEY in EDITS
+
+
+HQ_EDIT_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "edit_image_hq",
+        "description": (
+            "精細改圖：用最高畫質的模型慢慢修改使用者給的圖片（改顏色、加或移除物件、換風格、細節修飾等），畫質比一般改圖好很多，要等好幾分鐘（約 "
+            + _eta_text(EDITS[HQ_EDIT_KEY]["eta"] if HQ_EDIT_KEY in EDITS else 600) + "）。"
+            "使用者傳了圖片（或回覆一則有圖的訊息）並說要改時呼叫；要改的圖由程式自動取得，你不用處理圖片。呼叫後只簡短回一句「在改了，精細版要等幾分鐘」，不要說已經改好。"
+            "如果要改的是剛才用 web_image 上網找到的圖，use_found 設 true。prompt 寫「改什麼」，可加上 \"Keep everything else the same.\"。"
+            "涉及未成年人的性暗示或色情內容一律拒絕，不要呼叫工具。"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"prompt": {"type": "string", "description": "修改指令（中英文皆可）"},
+                           "use_found": {"type": "boolean", "description": "true＝改剛才用 web_image 找到的圖，而不是這則訊息的附件"}},
+            "required": ["prompt"],
+        },
+    },
+}
+
+
 # ---- 畫圖專用提示：給「頻道工具」的「畫圖專用」方案用（/頻道工具），模型只有 draw_image、edit_image，不用知道其他工具。
 DRAW_SYSTEM = (
     "你是 Discord 伺服器裡的成員「大笨bot」，用繁體中文、口語簡短地回話，像朋友聊天，不要條列或標題。\n"

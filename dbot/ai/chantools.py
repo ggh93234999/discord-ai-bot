@@ -4,6 +4,7 @@
   /頻道工具                     看這個頻道和其他頻道的設定、所有可選的工具名稱
   /頻道工具 方案:畫圖專用        只給 draw_image、edit_image，換畫圖專用提示
   /頻道工具 方案:純聊天          完全不給工具
+  /頻道工具 方案:精細畫圖專用    只給 draw_image_hq、edit_image_hq（精細畫圖＋精細改圖，最高畫質、很慢）；預設任何頻道都沒有這兩個工具
   /頻道工具 方案:查資料          weather、web_search、fetch_url
   /頻道工具 方案:自訂 工具:a,b   自己指定工具（名稱用 /頻道工具 看）
   /頻道工具 方案:全部            這個頻道恢復預設
@@ -30,6 +31,7 @@ PRESETS = {
     "畫圖專用": ["draw_image", "edit_image"],
     "純聊天": [],
     "查資料": ["weather", "web_search", "fetch_url"],
+    "精細畫圖專用": ["draw_image_hq", "edit_image_hq"],
 }
 ALL = "全部"
 CUSTOM = "自訂"
@@ -45,6 +47,8 @@ HINTS = {
     "fetch_url": "搜尋摘要不夠時用 fetch_url 打開最相關的網頁。",
     "draw_image": "使用者要畫新圖就呼叫 draw_image；呼叫後只回一句「在畫了」，不要說已經畫好。",
     "edit_image": "使用者附了圖要修改就呼叫 edit_image；呼叫後只回一句「在改了」。",
+    "edit_image_hq": "使用者附了圖要修改就呼叫 edit_image_hq（精細改圖，要等好幾分鐘）；呼叫後只回一句「在改了，精細版要等幾分鐘」，不要說已經改好。",
+    "draw_image_hq": "使用者要畫圖就呼叫 draw_image_hq（精細畫圖，要等好幾分鐘）；呼叫後只回一句「在畫了，精細版要等幾分鐘」，不要說已經畫好。",
 }
 
 
@@ -54,7 +58,7 @@ SHORT = {
     "almanac": "擇日、農民曆", "bot_wallet": "查bot餘額", "bot_pay": "bot轉錢給成員", "transfer_log": "轉帳紀錄、欠款", "bot_collect": "收還款",
     "announce": "發公告（可標身分組，不能@everyone）", "mention_members": "標記成員", "pc_build": "配電腦、零件價格", "member_status": "成員線上／玩什麼",
     "music": "放歌、點歌", "music_status": "查播放狀態", "create_channel": "開頻道", "archive_channel": "封存頻道", "edit_channel": "改頻道名／搬分類",
-    "set_voice_status": "語音頻道狀態", "draw_image": "畫新圖", "edit_image": "改圖", "make_sound": "生成音效", "make_video": "生成短影片", "make_3d": "圖片轉3D模型", "youtube_transcript": "YouTube 影片逐字稿",
+    "set_voice_status": "語音頻道狀態", "draw_image": "畫新圖", "draw_image_hq": "精細畫圖（最高畫質，要等好幾分鐘）", "edit_image_hq": "精細改圖（最高畫質，要等好幾分鐘）", "edit_image": "改圖", "make_sound": "生成音效", "make_video": "生成短影片", "make_3d": "圖片轉3D模型", "youtube_transcript": "YouTube 影片逐字稿",
 }
 
 
@@ -121,11 +125,11 @@ def setup(client, tree: app_commands.CommandTree, st: dict, save_fn, catalog_fn,
         cur = (state.get("channel_tools") or {}).get(str(cid)) or {}
         if 方案 is None and 工具 is None and 提示 is None:
             view = ToolPicker(interaction.user.id, cid, interaction.user.display_name, cur.get("tools", []))
-            await interaction.response.send_message(report(cid) + "\n\n👇 要改這個頻道的工具，直接在下面勾選後按「儲存」：", view=view, ephemeral=True)
+            await interaction.response.send_message(report(cid) + "\n\n👇 要改這個頻道的工具，直接在下面勾選後按「儲存」：", view=view)       # 公開顯示，頻道裡大家都看得到（只有開選單的人能操作）
             return
         if (方案 is not None and 方案.value == CUSTOM and not 工具):
             view = ToolPicker(interaction.user.id, cid, interaction.user.display_name, cur.get("tools", []), 提示)
-            await interaction.response.send_message("👇 勾選這個頻道要給大笨bot用的工具，按「儲存」才會生效：", view=view, ephemeral=True)
+            await interaction.response.send_message("👇 勾選這個頻道要給大笨bot用的工具，按「儲存」才會生效：", view=view)
             return
         await interaction.response.send_message(apply(cid, 方案.value if 方案 else None, 工具, 提示, interaction.user.display_name))
 

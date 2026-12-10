@@ -589,6 +589,10 @@ def all_tools() -> dict:
            memberstatus.TOOL, music.TOOL, music.STATUS_TOOL, channels.TOOL, channels.ARCHIVE_TOOL, channels.EDIT_TOOL, channels.VSTATUS_TOOL]
     if imagegen.enabled():
         lst += [imagegen.TOOL, imagegen.EDIT_TOOL]
+        if imagegen.hq_enabled():
+            lst.append(imagegen.HQ_TOOL)   # 精細畫圖：預設不給，只有 /頻道工具 勾了才有
+        if imagegen.hq_edit_enabled():
+            lst.append(imagegen.HQ_EDIT_TOOL)   # 精細改圖：同上
     if sfxgen.enabled():
         lst.append(sfxgen.TOOL)
     if videogen.enabled():
