@@ -1,6 +1,6 @@
 {
   "_說明": "畫圖／改圖用的模型設定。複製這個檔成 image_models.json 再改（image_models.json 不會上傳 git）；沒有 image_models.json 時就用這份。改完要重開機器人（Activity 的圖創區也要重開）。model 是你的 LiteLLM（或其他 OpenAI 相容圖片 API）上的模型名稱。",
-  "_欄位": "model 模型名；label 顯示名稱；eta 預估秒數；timeout 逾時秒數；big_sizes 支援大圖／超大圖；human_only 只給人在斜線指令選、AI 不會呼叫；prompt_lang 提示詞要用 en 或 zh；hint 告訴 AI 什麼時候該選它；note 補充說明（顯示在選單上）。選單順序就是這裡的順序，第一個是預設。",
+  "_欄位": "model 模型名；label 顯示名稱；eta 預估秒數；timeout 逾時秒數；big_sizes 支援大圖／超大圖；human_only 只給人在斜線指令選、AI 不會呼叫；prompt_lang 提示詞要用 en 或 zh；hint 告訴 AI 什麼時候該選它；uncensored 沒有安全過濾（標籤含「無限制」會自動算；裸露／成人內容只會用這些，AI 選到別的程式也會強制改過來）；note 補充說明（顯示在選單上）。選單順序就是這裡的順序，第一個是預設。",
   "generate": {
     "fast": {
       "model": "draw-klein",
@@ -9,7 +9,7 @@
       "timeout": 900,
       "big_sizes": true,
       "prompt_lang": "en",
-      "hint": "預設用這個，大部分情況夠用"
+      "hint": "預設用這個，大部分情況夠用；但裸露、成人內容不要用（有安全過濾，會畫壞）"
     },
     "clean": {
       "model": "draw-qwen-fast",
@@ -30,6 +30,7 @@
     "chroma": {
       "model": "draw-chroma",
       "label": "無限制 Chroma",
+      "uncensored": true,
       "eta": 60,
       "timeout": 900,
       "big_sizes": true,
@@ -41,6 +42,7 @@
     "hidream": {
       "model": "draw-hidream",
       "label": "無限制 HiDream（較慢、畫質更好）",
+      "uncensored": true,
       "eta": 170,
       "timeout": 1200,
       "human_only": false,

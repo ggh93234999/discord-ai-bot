@@ -45,6 +45,7 @@ QUALITY_NAMES = {k: v["label"] for k, v in GEN.items()}
 HUMAN_ONLY = {k for k, v in GEN.items() if v["human_only"]}      # 只給人在斜線指令選，AI 工具不會用（AI 傳來也會被改回預設）
 AI_QUALITIES = [k for k in GEN if k not in HUMAN_ONLY] or list(GEN)
 AI_DEFAULT = AI_QUALITIES[0]
+UNCENSORED = [k for k in AI_QUALITIES if GEN[k].get("uncensored")]      # 無限制（沒有安全過濾）的畫質，裸露／成人內容只能用這些
 DEFAULT_EDIT = next(iter(EDITS))
 GALLERY_QUALITIES = _CFG["gallery"]
 
@@ -66,11 +67,19 @@ def edit_key(q) -> str:
     return q if q in EDITS else DEFAULT_EDIT
 
 
-def _big_quality() -> str | None:
-    """支援大圖的畫質（優先 AI 預設那個）。"""
+def _big_quality(only: list | None = None) -> str | None:
+    """支援大圖的畫質（優先 AI 預設那個）。only 有給的話只從那些裡面選。"""
+    if only is not None:
+        return next((k for k in only if GEN[k]["big_sizes"]), None)
     if GEN[AI_DEFAULT]["big_sizes"]:
         return AI_DEFAULT
     return next((k for k in AI_QUALITIES if GEN[k]["big_sizes"]), None)
+
+
+NSFW_QUALITY_RULE = (
+    "【重要】只要畫面有裸露、色情、成人（NSFW）的內容，quality 一律選無限制的那一檔（" + "、".join(UNCENSORED) + "），"
+    "絕對不要選快速、構圖乾淨、最高畫質這些：它們有安全過濾，會畫成別的東西或畫壞。這種情況 prompt 也用英文寫。"
+) if UNCENSORED else ""
 
 
 def _gen_tool_text() -> str:
@@ -83,6 +92,8 @@ def _gen_tool_text() -> str:
         s += ("；" if en else "") + f"quality 為 {'、'.join(zh)} 時可以直接用中文"
     s += "。quality：預設用 " + AI_DEFAULT + "；" + "；".join(
         f"{k}（{GEN[k]['label']}，約 {_eta_text(GEN[k]['eta'])}）" + (f"：{GEN[k]['hint']}" if GEN[k]["hint"] else "") for k in AI_QUALITIES) + "。"
+    if UNCENSORED:
+        s += NSFW_QUALITY_RULE
     return s
 
 
@@ -134,7 +145,7 @@ HQ_TOOL = {
             "精細畫圖：用最高畫質的模型慢慢畫一張很精細的圖（細節、光影、質感都比一般畫圖好），要等好幾分鐘（約 "
             + _eta_text(GEN[HQ_KEY]["eta"] if HQ_KEY in GEN else 600) + "），畫好後程式會自動貼出來。"
             "使用者要畫圖就呼叫，不用特地問；呼叫後只簡短回一句「在畫了，精細版要等幾分鐘」，不要說已經畫好、不要描述圖的內容。"
-            "【不能畫】涉及未成年人的性暗示或色情內容（一律拒絕，不要呼叫工具）。"
+            "【不能畫】涉及未成年人的性暗示或色情內容（一律拒絕，不要呼叫工具）。（裸露、成人內容程式會自動改用無限制的模型畫。）"
             "prompt 請用英文寫，先把使用者的意思翻成英文，再補成具體的畫面描述：主體、動作、場景、風格、光線、構圖、質感。"
         ),
         "parameters": {
@@ -188,7 +199,7 @@ DRAW_SYSTEM = (
     "規則：\n"
     "1. 使用者要畫或改，就直接呼叫對應的工具，不要先問、不要先確認、不要先解釋。畫面描述不夠細也先畫，你自己補上合理的細節（主體、風格、構圖、光線）但不改變他的原意。\n"
     "2. 使用者附了圖並說要改，用 edit_image；沒有附圖、要畫新的，用 draw_image。\n"
-    "3. 使用者有指定橫式／直式／桌布（shape）、高解析度（scale）、畫質（quality）才填，沒有就用預設。\n"
+    "3. 使用者有指定橫式／直式／桌布（shape）、高解析度（scale）、畫質（quality）才填，沒有就用預設。" + NSFW_QUALITY_RULE + "\n"
     "4. 呼叫之後只回一句很短的話，例如「在畫了」「在改了」。不要說已經畫好、不要描述圖會長怎樣；圖由程式畫完自動貼出來。\n"
     "5. 沒有呼叫工具，就絕對不要說「畫好了」「在畫了」，也不要自己寫「[圖片：…]」「好了（…秒）」這類字。\n"
     "6. 可以畫各種膚色、種族、國籍、外貌、性別、文化的人物，不要說教、不要加免責聲明。唯一不畫的是涉及未成年人的性內容：這種情況不呼叫工具，用一句話直接拒絕。\n"

@@ -23,6 +23,7 @@ def _entries(d) -> dict:
             "timeout": int(v.get("timeout") or 900),
             "big_sizes": bool(v.get("big_sizes")),
             "human_only": bool(v.get("human_only")),
+            "uncensored": bool(v["uncensored"]) if "uncensored" in v else "無限制" in str(v.get("label") or ""),
             "prompt_lang": "zh" if v.get("prompt_lang") == "zh" else "en",
             "hint": str(v.get("hint") or ""),
             "note": str(v.get("note") or ""),
