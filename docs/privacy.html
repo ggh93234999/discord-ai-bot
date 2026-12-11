@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隱私說明｜大笨bot</title><meta name="description" content="大笨bot 會讀取、儲存哪些資料，傳給哪些外部服務，以及怎麼刪除。">
+<link rel="canonical" href="https://ggh93234999.github.io/discord-ai-bot/privacy.html"><meta name="robots" content="index,follow">
+<style>:root{--bg:#e9e5d8;--fg:#1f1e1c;--mute:#4f4d48;--red:#b1302a;--line:#c9c3b2}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1a18;--fg:#e8e4d8;--mute:#b4afa2;--red:#e0675f;--line:#3a3834}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.8 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:42rem;margin:0 auto;padding:clamp(24px,6vw,64px) max(16px,env(safe-area-inset-left,0px)) 64px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.25;margin:.2em 0 .1em}h2{font-size:1.2rem;margin:2em 0 .4em;padding-top:.8em;border-top:1px solid var(--line)}
+p,li{margin:.5em 0}ul{padding-left:1.3em}a{color:var(--red)}.mute{color:var(--mute);font-size:.92rem}.back{display:inline-block;margin-bottom:1.2em}</style></head><body><main>
+<a class="back" href="./">← 大笨bot 介紹網頁</a>
+<h1>隱私說明</h1><p class="mute">最後更新：2026 年 12 月 10 日。大笨bot 是個人開發、開源的興趣專案，以下用白話寫，不是正式的法律文件。</p>
+
+<h2>誰在經營</h2>
+<p>大笨bot 是個人開發者（GitHub：<a href="https://github.com/ggh93234999">ggh93234999</a>）架在自己伺服器上的 Discord 機器人。有隱私問題或想請我刪資料，請到 <a href="https://github.com/ggh93234999/discord-ai-bot/issues">GitHub Issues</a> 留言；涉及安全問題請用 <a href="https://github.com/ggh93234999/discord-ai-bot/security/advisories/new">私下通報</a>。</p>
+
+<h2>會讀取哪些資料</h2>
+<ul>
+<li><b>被叫到時的對話</b>：有人 @ 機器人、回覆它、私訊它，或在開了「自動回覆」的頻道說話時，機器人會讀取該頻道最近的幾十則訊息（和其中最近幾張圖片）當上下文，用來產生回覆。</li>
+<li><b>成員的公開狀態</b>：為了回答「誰在線上、在玩什麼」，機器人會讀取同伺服器本來就看得到的線上狀態、正在玩的遊戲和語音頻道（需要 Discord 的 Presence 與 Server Members 權限）。</li>
+<li><b>Discord 活動（小遊戲）</b>：登入時會取得你的 Discord 使用者 ID、顯示名稱和頭像，用來配對座位、記分數與排行榜。</li>
+</ul>
+
+<h2>會儲存哪些資料</h2>
+<ul>
+<li>代幣餘額、借貸、帳本與轉帳紀錄（每個伺服器各一份）。</li>
+<li>各個小遊戲的進度與紀錄，例如種菜、鍛造、卡冊、排行榜、賭局紀錄。排行榜上會顯示你的暱稱。</li>
+<li>點歌的播放歷史。</li>
+<li>私訊清單：誰私訊過機器人、最後一次時間、則數與最後一句。機器人擁有者可以用管理指令查看<b>別人私訊給機器人的內容</b>；使用者之間的私訊不在其中。請不要在私訊裡對機器人說你不想讓擁有者看到的事。</li>
+<li>遊戲遊玩紀錄（若擁有者啟用）：記下成員每天「正在玩」哪些遊戲、各玩多久。</li>
+</ul>
+<p>機器人不會自己另外建立聊天內容的資料庫；對話內容主要靠 Discord 頻道本身的歷史，每次回覆時重新讀取。</p>
+
+<h2>會傳給哪些外部服務</h2>
+<ul>
+<li><b>AI 模型服務</b>：你和機器人的對話（和圖片）會送到擁有者設定的語言模型。可能是擁有者自己的電腦，也可能經由 LiteLLM 轉給線上模型服務（例如 DeepSeek），內容受各服務自己的政策規範。</li>
+<li><b>畫圖、3D、語音等生成</b>：你的描述或圖片會送到擁有者自己架的生成服務。</li>
+<li>查天氣（Open-Meteo）、網路搜尋（DuckDuckGo）、YouTube（放歌）、原價屋與欣亞（配電腦價格）。</li>
+<li>Discord 本身，以及 GitHub（介紹網頁）。</li>
+</ul>
+<p>我不會販賣或出租這些資料，也不會拿來投放廣告。</p>
+
+<h2>怎麼刪除</h2>
+<p>在頻道用 <code>/重置</code> 可以讓機器人忘掉該頻道目前的對話；想刪除你的代幣、遊戲或私訊清單紀錄，請到 GitHub Issues 或用 Discord 聯絡我，附上你的使用者 ID。已經送到第三方模型服務的內容，要依各服務的規則處理。</p>
+
+<h2>年齡與其他</h2>
+<p>Discord 本身規定使用者須年滿 13 歲（部分地區更高），請依規定使用。這份說明可能因功能變動而更新，最新版本以這個網頁為準。</p>
+
+</main></body></html>
