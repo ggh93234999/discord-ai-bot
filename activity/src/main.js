@@ -16,6 +16,7 @@ import { mountPomo } from "./pomo/pomo.js";
 import { mountUc } from "./party/uc.js";
 import { mountDr } from "./party/dr.js";
 import { mountDx } from "./party/dx.js";
+import { mountSn } from "./party/sn.js";
 import { mountPoker } from "./poker.js";
 import { mountMahjong } from "./mahjong.js";
 import { mountBridge } from "./bridge.js";
@@ -130,6 +131,7 @@ const GAMES = [
   { id: "dixit", cat: "table", icon: "🃏", name: "妙語說書人", players: "3–8 人（可補電腦）", desc: "說書人用一句話形容手上的一張畫，大家出牌混在一起猜；牌全是大笨bot 畫的夢境水墨畫", mount: mountDx },
   { id: "draw", cat: "table", icon: "🎨", name: "你畫我猜", players: "2–8 人＋電腦", desc: "輪流畫、大家打字搶答；大笨bot 出題、判斷同義詞，也會下場猜，輪到它時拿出自己畫的塗鴉", mount: mountDr },
   { id: "uc", cat: "table", icon: "🕵️", name: "誰是臥底", players: "4–10 人（可補電腦）", desc: "大家拿到很像但不同的詞，輪流描述、投票找出臥底；詞由大笨bot 即時出題，可選主題", mount: mountUc },
+  { id: "sn", cat: "table", icon: "👮", name: "水墨警長", players: "3–5 人（只限真人）", desc: "商販把貨裝袋過城門、口頭申報，警長決定開袋或放行；說謊、行賄、談判，最後比誰賺得多", mount: mountSn },
   { id: "stone", cat: "casino", icon: "💎", name: "賭石", players: "1 人", desc: "買整顆原石、一塊塊切開看裡面，每塊各自賣給收購商", mount: mountCasino("stone") },
   { id: "bj", cat: "casino", icon: "🃏", name: "21 點", players: "1 人", desc: "跟莊家比點數，Blackjack 賠 2.5 倍", mount: mountCasino("bj") },
   { id: "pcbuild", cat: "tool", wide: true, icon: "🖥️", name: "配電腦", players: "不限（個人配單）", desc: "原價屋＋欣亞價格對照、相容性檢查、輸入預算自動配單、看價格走勢；也可以直接叫大笨bot幫你配", mount: mountPcBuild },

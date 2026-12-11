@@ -16,6 +16,7 @@ import { handlePm, pmClose, tickPm } from "./games/pomo/room.js";
 import { handleUc, ucClose, tickUc } from "./games/party/undercover.js";
 import { handleDr, drClose, tickDr } from "./games/party/draw.js";
 import { handleDx, dxClose, tickDx } from "./games/party/dixit.js";
+import { handleSn, snClose, tickSn } from "./games/party/nottingham.js";
 import { serveParty } from "./games/party/common.js";
 import { handleGacha, handleGachaBoard } from "./games/life/gacha.js";
 import { handleGallery, serveGallery } from "./media/gallery.js";
@@ -361,9 +362,9 @@ wss.on("connection", (ws, req) => {
     if (m.t === "gc") { handleGacha(ws, m).catch((e) => console.log("卡冊錯誤", e && e.message)); return; }
     if (m.t === "mo") { handleMmo(ws, m).catch((e) => console.log("江湖錯誤", e && e.stack)); return; }
     if (m.t === "sv") { if ((m.a === "join" || m.a === "auth") && m.token) { const s = getSession(m.token); if (s) { ws.svUid = s.uid; ws.svAuthName = s.name; } } handleSv(ws, m); return; }
-    if (m.t === "uc" || m.t === "dr" || m.t === "dx") {
+    if (m.t === "uc" || m.t === "dr" || m.t === "dx" || m.t === "sn") {
       if (m.a === "join" && m.token) { const s = getSession(m.token); if (s) { ws.ptUid = s.uid; ws.ptAuthName = s.name; } }
-      try { (m.t === "uc" ? handleUc : m.t === "dr" ? handleDr : handleDx)(ws, m); } catch (e) { console.log("派對遊戲錯誤", m.t, e && e.stack); }
+      try { (m.t === "uc" ? handleUc : m.t === "dr" ? handleDr : m.t === "sn" ? handleSn : handleDx)(ws, m); } catch (e) { console.log("派對遊戲錯誤", m.t, e && e.stack); }
       return;
     }
     if (m.t === "pm") { if ((m.a === "join" || m.a === "auth") && m.token) { const s = getSession(m.token); if (s) { ws.pmUid = s.uid; ws.pmAuthName = s.name; } } handlePm(ws, m); return; }
@@ -488,7 +489,7 @@ wss.on("connection", (ws, req) => {
     mmoClose(ws);
     svClose(ws);
     pmClose(ws);
-    ucClose(ws); drClose(ws); dxClose(ws);
+    ucClose(ws); drClose(ws); dxClose(ws); snClose(ws);
     if (ws.multi) { leaveMulti(ws); return; }
     const room = ws.room;
     if (!room) return;
@@ -539,7 +540,7 @@ setInterval(() => {
 setInterval(tickMulti, 1000 / 60);
 setInterval(tickSv, 50);
 setInterval(tickPm, 50);
-setInterval(() => { tickUc(); tickDr(); tickDx(); }, 250);
+setInterval(() => { tickUc(); tickDr(); tickDx(); tickSn(); }, 250);
 setInterval(tickTetris, 60000);
 
 // 心跳：斷線的連線清掉；沒人的房間 10 分鐘後刪除

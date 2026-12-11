@@ -90,26 +90,41 @@
 .dr .stage .choose{position:absolute;inset:0;z-index:3;margin:0;padding:12px;background:rgba(247,242,230,.94)}
 .dr .choose button{font:inherit;font-size:22px;font-weight:700;padding:10px 20px;border:2px solid var(--ink);background:var(--card);border-radius:6px;cursor:pointer;color:var(--ink)}
 
-/* 妙語說書人 */
-.dx .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
-.dx .cd{position:relative;padding:0;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--paper2);aspect-ratio:3/4;cursor:pointer}
+/* 妙語說書人：牌用大格子，點一下選牌，底部操作列出牌；牌角的 🔍 才放大 */
+.dx .cards{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,250px));justify-content:center;gap:14px}
+.dx .cw{position:relative;min-width:0}
+.dx .cd{position:relative;display:block;width:100%;padding:0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:var(--paper2);aspect-ratio:3/4;cursor:pointer;transition:transform .12s}
 .dx .cd img{width:100%;height:100%;object-fit:cover;display:block}
 .dx .cd.sel{outline:4px solid var(--seal);outline-offset:2px}
-.dx .cd.mine{opacity:.55;cursor:default}
-.dx .cd .lb{position:absolute;left:0;right:0;bottom:0;background:rgba(29,27,24,.8);color:#f6efe2;font-size:13px;padding:4px 6px;line-height:1.4}
-.dx .cd .lb.tell{background:rgba(179,38,30,.9)}
-.dx .cd .no{position:absolute;left:6px;top:6px;background:rgba(239,232,216,.9);color:var(--ink);border-radius:3px;font-size:13px;padding:0 6px;font-weight:700}
-.dx .clue{font-size:clamp(22px,5vw,34px);font-weight:700;text-align:center;margin:4px 0 10px;letter-spacing:.06em}
+.dx .cd.pk{outline:5px solid var(--seal);outline-offset:3px;transform:translateY(-5px);box-shadow:0 8px 16px rgba(29,27,24,.28)}
+.dx .cd.mine{opacity:.6;cursor:default}
+.dx .cd .lb{position:absolute;left:0;right:0;bottom:0;background:rgba(29,27,24,.82);color:#f6efe2;font-size:13.5px;padding:5px 8px;line-height:1.45;text-align:left}
+.dx .cd .lb.tell{background:rgba(179,38,30,.92)}
+.dx .cd .no{position:absolute;left:8px;top:8px;background:rgba(239,232,216,.92);color:var(--ink);border-radius:4px;font-size:14px;padding:0 7px;font-weight:700}
+.dx .zm{position:absolute;right:8px;top:8px;z-index:2;width:36px;height:36px;padding:0;border-radius:50%;border:1.5px solid var(--ink);background:rgba(247,242,230,.94);color:var(--ink);font-size:17px;line-height:1;cursor:pointer}
+.dx .clue{font-size:clamp(22px,5vw,34px);font-weight:700;text-align:center;margin:4px 0 10px;letter-spacing:.06em;text-wrap:balance}
 .dx .clue small{display:block;font-size:14px;font-weight:400;color:var(--ink2);letter-spacing:0}
+.dx .clue.small{font-size:20px}
+.dx .scorebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.dx .scorebar .sbt{font-size:13px;color:var(--ink2);margin-right:4px}
+.dx .chip{display:inline-flex;gap:6px;align-items:baseline;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:2px 12px;font-size:15px}
+.dx .chip.me{border-color:var(--ink);font-weight:700}
+.dx .chip.tl{border-color:var(--seal)}
+.dx .chip b{font-variant-numeric:tabular-nums}
+.dx .chip small{color:var(--seal);font-weight:700}
+.dx .handbox h2 small{font-size:14px;font-weight:400;color:var(--ink2);margin-left:10px}
+.dx .dxbar{position:sticky;bottom:0;z-index:6;margin:14px -14px -24px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(239,232,216,.97);border-top:1.5px solid var(--ink)}
+.dx .dxbar:empty{display:none}
+.dx .bw{display:flex;gap:10px;align-items:center;max-width:952px;margin:0 auto;padding-right:52px;box-sizing:border-box}
+.dx .bth{width:46px;height:61px;object-fit:cover;border-radius:5px;border:1.5px solid var(--ink);flex:none;background:var(--paper2)}
+.dx .bth.empty{display:flex;align-items:center;justify-content:center;color:var(--ink2);font-size:20px;border-style:dashed}
+.dx .bw form{display:flex;gap:8px;flex:1;min-width:0}
+.dx .bw .msg{flex:1;font-size:15px;min-width:0}
 .dx .zoom{position:fixed;inset:0;background:rgba(20,18,15,.82);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
 .dx .zoom img{max-width:min(92vw,560px);max-height:calc(var(--vh) - 140px);border-radius:10px;border:3px solid #f6efe2}
 .dx .zoom .pt-row{justify-content:center}
 .dx .zoom .pt-input{max-width:360px}
-.dx .handbar{position:sticky;bottom:0;background:rgba(239,232,216,.96);border-top:1px solid var(--line);padding:8px 0 4px;margin-top:12px}
-.dx .handbar .cards{grid-template-columns:repeat(var(--hn,6),minmax(0,1fr));gap:6px}
-@media (max-width:900px){.dx .handbar .cards[style*="--hn:1"]{display:flex;overflow-x:auto;padding-bottom:4px}.dx .handbar .cards[style*="--hn:1"] .cd{flex:0 0 92px}}
-@media (max-width:560px){.dx .handbar .cards{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px;scroll-snap-type:x mandatory}.dx .handbar .cd{flex:0 0 84px;scroll-snap-align:start}.dx .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.dx .clue.small{font-size:20px}
+@media (max-width:560px){.dx .cards{grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:10px}.dx .bth{width:40px;height:53px}}
 /* 📖 規則（共用 rules.js 的按鈕與內容，改成宣紙風） */
 .pt .rulesbtn{margin-left:0;flex:none;font:inherit;font-size:14px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:999px;padding:3px 11px;cursor:pointer;white-space:nowrap}
 .pt .rulesbox{box-sizing:border-box;width:calc(100% - 28px);max-width:952px;margin:12px auto 0;padding:14px 18px;background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:6px 3px 7px 4px;font-size:15px;line-height:1.75}
@@ -118,3 +133,39 @@
 .pt .rulesbox ul{padding-left:20px;margin:0}
 .pt .rulesbox li{margin:3px 0}
 @media (max-width:560px){.pt .rulesbox{width:calc(100% - 20px);padding:12px 14px;font-size:14.5px}.pt .rulesbtn{padding:3px 8px}}
+
+/* 水墨警長 */
+.sn .ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.sn .pl{background:var(--card);border:1.5px solid var(--ink);border-radius:5px;padding:7px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.sn .pl .n{font-size:13px;color:var(--ink2)}
+.sn .pl b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sn .pl.sh{border-color:var(--seal);box-shadow:0 0 0 2px var(--seal)}
+.sn .pl.me{background:var(--paper2)}
+.sn .pl.cur{outline:3px solid var(--ink);outline-offset:2px}
+.sn .pl .stall{font-size:14px;line-height:1.5;word-break:break-all}
+.sn .pl .stt{font-size:13px;color:var(--ink2)}
+.sn .cards{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
+.sn .cd{font:inherit;width:76px;padding:6px 4px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font-size:14px}
+.sn .cd .em{font-size:30px;line-height:1.15}
+.sn .cd small{font-size:12px;color:var(--ink2)}
+.sn .cd.ban{border-color:var(--seal)}
+.sn .cd[aria-pressed="true"]{border-color:var(--seal);box-shadow:0 0 0 2px var(--seal);background:#fff;transform:translateY(-6px)}
+.sn .gi{width:1.35em;height:1.35em;vertical-align:-.32em;object-fit:contain}
+.sn .pt-btn .gi,.sn .pt-seg button[aria-pressed="true"] .gi{background:#f7f2e6!important;border-radius:4px!important;padding:1px}
+.sn .cd .em .gi{width:54px;height:54px;vertical-align:0}
+.sn .cd:disabled{cursor:default;opacity:.92}
+.sn .feed{max-height:300px;overflow:auto;font-size:15px;line-height:1.55}
+.sn .feed p{margin:3px 0}
+.sn .feed .lg{color:var(--ink2)}
+.sn .offerf{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px}
+.sn .offerf label{display:inline-flex;gap:5px;align-items:center;font-size:15px}
+.sn .offerf input[type=number]{width:4.6em;font:inherit;font-size:16px;padding:3px 6px;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}
+.sn .offerf .op{min-width:12em}
+.sn .offer{margin:6px 0;font-size:16px}
+.sn .offer .seal{color:var(--seal)}
+@media (max-width:560px){.sn .cd{width:calc((100% - 24px)/4)}}
+.sn .hand{min-height:250px;box-sizing:border-box}
+.sn .hand .bagline{margin:8px 0 0;min-height:1.7em}
+.sn .act{min-height:215px}
+.sn .pl{min-height:112px}
+@media (max-width:560px){.sn .hand{min-height:372px}.sn .act{min-height:300px}}
