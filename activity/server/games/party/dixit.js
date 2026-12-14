@@ -71,6 +71,7 @@ async function genLoop() {
 }
 setInterval(genLoop, 5000).unref();
 
+const TARGETS = [10, 15, 20, 25, 30, 40, 50, 60];      // 大廳可選的目標分數
 const rooms = new Rooms(T, { max: 8, init: () => ({ cfg: { n: 5, target: 25, hand: 6 }, g: null }) });
 const handOf = (r) => (HANDS.includes(r.cfg.hand) ? r.cfg.hand : 6);
 const need = (n, h = 6) => n * h + n;
@@ -228,7 +229,7 @@ function runBots(r) {
 const url = (id) => `api/party/card/${id}.jpg`;
 function view(r, ws) {
   const me = r.players.findIndex((p) => p.ws === ws && !p.bot), g = r.g;
-  const v = { a: "state", phase: r.phase, cfg: r.cfg, you: me, pool: cards.length, poolNeed: need(Math.max(3, Math.min(8, Math.max(r.cfg.n, rooms.humans(r).length))), handOf(r)), hands: HANDS, painting: genBusy,
+  const v = { a: "state", phase: r.phase, cfg: r.cfg, you: me, pool: cards.length, poolNeed: need(Math.max(3, Math.min(8, Math.max(r.cfg.n, rooms.humans(r).length))), handOf(r)), hands: HANDS, targets: TARGETS, painting: genBusy,
     watchers: [...r.clients].filter((w) => !r.players.some((p) => p.ws === w)).length,
     players: r.players.map((p, i) => ({ name: p.name, bot: p.bot, off: p.off, score: p.score || 0, done: g ? (r.phase === "play" ? !!g.played[i] : r.phase === "vote" ? !!g.votes[i] : false) : false })) };
   if (g) {
@@ -251,7 +252,7 @@ export function handleDx(ws, m) {
   else if (m.a === "stand") rooms.stand(r, ws);
   else if (m.a === "cfg" && r.phase === "lobby" && me >= 0) {
     if (Number(m.n) >= 3 && Number(m.n) <= 8) r.cfg.n = Number(m.n);
-    if ([15, 25, 30].includes(Number(m.target))) r.cfg.target = Number(m.target);
+    if (TARGETS.includes(Number(m.target))) r.cfg.target = Number(m.target);
     if (HANDS.includes(Number(m.hand))) r.cfg.hand = Number(m.hand);
   } else if (m.a === "start" && r.phase === "lobby" && me >= 0) { const err = start(r); if (err) out(ws, T, { a: "err", text: err }); return; }
   else if (m.a === "tell" && g && me >= 0) { const err = tell(r, me, String(m.id), m.clue); if (err) out(ws, T, { a: "err", text: err }); return; }

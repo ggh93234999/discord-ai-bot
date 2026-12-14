@@ -87,6 +87,7 @@ function beginDraw(r, word, topic, img) {
   g.word = word; g.topic = topic; g.used.push(word); g.choices = [];
   r.phase = "draw"; g.t0 = now(); g.deadline = now() + r.cfg.time * 1000;
   g.botImg = img || null;
+  g.revealSeed = rint(2147483647);      // 電腦的畫一格一格揭開的順序，每個人用同一個種子，看到的畫面才會一樣
   sys(r, `第 ${tn.round} 輪：${r.players[tn.i].name} 開始畫（${topic}）`);
   for (let i = 0; i < r.players.length; i++) if (i !== tn.i && auto(r.players[i])) g.botAt[i] = g.t0 + r.cfg.time * 1000 * (.38 + Math.random() * .2);
   push(r);
@@ -192,7 +193,7 @@ function view(r, ws) {
     players: r.players.map((p, i) => ({ name: p.name, bot: p.bot, off: p.off, score: p.score || 0, got: g ? g.guessed.includes(i) : false })) };
   if (g) Object.assign(v, { early: !!g.early, turn: g.t, turns: g.turns.length, round: tn ? tn.round : 0, rounds: r.cfg.rounds, drawer: iDraw, left: Math.max(0, g.deadline - now()), total: r.cfg.time * 1000,
     word: knows ? g.word : "", mask: maskOf(g), topic: g.topic || "", choices: me === iDraw && r.phase === "choose" ? g.choices.map((c) => c.w) : null,
-    botImg: g.botImg, elapsed: g.t0 ? now() - g.t0 : 0,
+    botImg: g.botImg, seed: g.revealSeed, elapsed: g.t0 ? now() - g.t0 : 0,
     chat: g.chat.filter((c) => !c.secret || knows).slice(-40).map((c) => ({ ...c, name: c.i !== undefined ? r.players[c.i]?.name : undefined })) });
   return v;
 }

@@ -26,7 +26,7 @@ export function mountDr(root, { env, back }) {
   </div></div>`;
   const $ = (s) => ui.main.querySelector(s);
   const cv = $("canvas"), ctx = cv.getContext("2d"), img = $(".stage img"), tiles = $(".tiles");
-  let st = null, strokes = [], color = COLORS[0], width = 10, myStroke = null, sendBuf = [], lastSend = 0, tileOrder = [], tileTurn = -1, recvAt = 0;
+  let st = null, strokes = [], color = COLORS[0], width = 10, myStroke = null, sendBuf = [], lastSend = 0, tileOrder = [], tileTurn = "", recvAt = 0;
   const net = connect(env, "dr", (m) => {
     if (m.a === "state") { recvAt = Date.now(); st = m; render(); }
     else if (m.a === "strokes") { strokes = m.list.map((s) => ({ ...s, p: s.p.slice() })); redraw(); }
@@ -85,12 +85,20 @@ export function mountDr(root, { env, back }) {
   // ── 電腦畫的圖：一格一格揭開
   function revealTick() {
     if (!st || !st.botImg || st.phase !== "draw") return;
-    if (tileTurn !== st.turn) { tileTurn = st.turn; tileOrder = [...Array(48).keys()].sort(() => Math.random() - .5); tiles.innerHTML = "<i></i>".repeat(48); }
+    const tk = st.turn + ":" + st.seed;
+    if (tileTurn !== tk) { tileTurn = tk; tileOrder = seededOrder(48, Number(st.seed) || (st.turn + 1) * 7919); tiles.innerHTML = "<i></i>".repeat(48); }     // 順序由伺服器的種子決定，每個人一樣
     const el = st.elapsed + (Date.now() - recvAt), f = Math.min(1, el / (st.total * .85));
     const n = Math.floor(f * 48), cells = tiles.children;
     for (let k = 0; k < 48; k++) cells[tileOrder[k]].style.opacity = k < n ? 0 : 1;
   }
-  const rv = setInterval(revealTick, 400);
+  const rv = setInterval(revealTick, 200);
+  function seededOrder(n, seed) {          // 固定種子的洗牌（mulberry32 + Fisher-Yates），同一個種子在每個人的瀏覽器都得到同一個順序
+    let a = seed >>> 0;
+    const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const o = [...Array(n).keys()];
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+    return o;
+  }
 
   function render() {
     const ph = st.phase;

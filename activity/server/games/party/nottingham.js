@@ -20,6 +20,7 @@ export const GOODS = {
 const KEYS = Object.keys(GOODS), LEGAL = KEYS.filter((k) => GOODS[k].legal);
 const BONUS = { apple: [20, 10], cheese: [15, 10], bread: [15, 10], chicken: [10, 5] };      // 國王／王后獎勵
 const CONV = { pepper: ["chicken", 2], mead: ["bread", 2], silk: ["cheese", 3], crossbow: ["apple", 2] };   // 違禁品在算獎勵時當作幾個合法貨物
+for (const k in CONV) GOODS[k].conv = CONV[k];      // 一起送給畫面，卡片上才能寫「＝2×靈禽」
 
 const rooms = new Rooms(T, { max: 5, init: () => ({ g: null }) });
 

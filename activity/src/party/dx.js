@@ -139,7 +139,7 @@ export function mountDx(root, { env, back }) {
       <div class="pt-box"><h2>玩家</h2>${lobbyList(st)}</div>
       <div class="pt-box"><h2>設定</h2>
         ${seg("n", "人數", [3, 4, 5, 6, 7, 8].map((v) => [v, v + " 人"]), c.n, dis)}
-        ${seg("target", "目標", [[15, "15 分（短）"], [25, "25 分"], [30, "30 分（長）"]], c.target, dis)}
+        ${seg("target", "目標", (st.targets || [15, 25, 30]).map((v) => [v, v + " 分" + (v <= 10 ? "（很短）" : v === 15 ? "（短）" : v === 25 ? "（預設）" : v >= 50 ? "（很長）" : v === 40 ? "（長）" : "")]), c.target, dis)}
         ${seg("hand", "手牌", (st.hands || [6, 8, 10, 12]).map((v) => [v, v === 6 ? "6 張（原版）" : v + " 張"]), c.hand || 6, dis)}
         <p class="pt-hint">手牌越多，說書人越好挑、出牌也越好騙人，但一回要看的圖也比較多。</p>
         <p class="pt-hint">牌庫：${st.pool} 張${ready ? "" : `（${c.n} 人、每人 ${c.hand || 6} 張手牌要 ${st.poolNeed} 張，先選少一點的手牌或人數）`}</p>

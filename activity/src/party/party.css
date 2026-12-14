@@ -144,6 +144,7 @@
 .sn .pl.cur{outline:3px solid var(--ink);outline-offset:2px}
 .sn .pl .stall{font-size:14px;line-height:1.5;word-break:break-all}
 .sn .pl .stt{font-size:13px;color:var(--ink2)}
+.sn .cd small.cv{font-size:11.5px;color:var(--seal);font-weight:700;white-space:nowrap}
 .sn .cards{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
 .sn .cd{font:inherit;width:76px;padding:6px 4px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font-size:14px}
 .sn .cd .em{font-size:30px;line-height:1.15}
@@ -151,7 +152,7 @@
 .sn .cd.ban{border-color:var(--seal)}
 .sn .cd[aria-pressed="true"]{border-color:var(--seal);box-shadow:0 0 0 2px var(--seal);background:#fff;transform:translateY(-6px)}
 .sn .gi{width:1.35em;height:1.35em;vertical-align:-.32em;object-fit:contain}
-.sn .pt-btn .gi,.sn .pt-seg button[aria-pressed="true"] .gi{background:#f7f2e6!important;border-radius:4px!important;padding:1px}
+.sn .pt-btn .gi,.sn .pt-seg button .gi{background:#f7f2e6!important;border-radius:4px!important;padding:1px}
 .sn .cd .em .gi{width:54px;height:54px;vertical-align:0}
 .sn .cd:disabled{cursor:default;opacity:.92}
 .sn .feed{max-height:300px;overflow:auto;font-size:15px;line-height:1.55}
@@ -169,3 +170,13 @@
 .sn .act{min-height:215px}
 .sn .pl{min-height:112px}
 @media (max-width:560px){.sn .hand{min-height:372px}.sn .act{min-height:300px}}
+
+.sn .pl .eq{font-size:13px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;min-height:1.7em}
+.sn .pl .eq span{display:inline-flex;align-items:center;gap:1px}
+.sn .eq .top{font-weight:800;color:var(--seal)}
+.sn .legend{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;margin-top:8px;padding:6px 8px;border:1.5px dashed var(--seal);border-radius:5px;font-size:14px}
+.sn .legend b{color:var(--seal)}
+.sn .legend .lgd{display:flex;flex-wrap:wrap;gap:2px 12px}
+.sn .legend .lgd span{white-space:nowrap}
+.sn .legend small{font-size:12px;color:var(--ink2)}
+.sn .pl{min-height:140px}

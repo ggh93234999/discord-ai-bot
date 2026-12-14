@@ -1,9 +1,8 @@
 // 水墨警長：畫面與操作（規則在伺服器 server/games/party/nottingham.js；貨物表由伺服器傳來）
 import { esc, connect, shell, lobbyList } from "./party.js";
+import { ART, iconize } from "./snart.js";
 
 const LEGAL = ["apple", "cheese", "bread", "chicken"];
-const ART = {};
-for (const [pth, url] of Object.entries(import.meta.glob("../sn-art/*.png", { eager: true, query: "?url", import: "default" }))) ART[pth.split("/").pop().slice(0, -4)] = url;
 export function mountSn(root, { env, back }) {
   const ui = shell(root, "sn", "水墨警長", "連線中…", "sn");
   let st = null, mode = "", sel = new Set(), decl = "apple", selKey = "", actKey = "";
@@ -16,7 +15,14 @@ export function mountSn(root, { env, back }) {
   const G = (k) => st.goods[k];
   const ic = (k) => (ART[k] ? `<img class="gi" src="${ART[k]}" alt="${G(k).n}">` : G(k).e);
   const tag = (k, n) => `${n}×${ic(k)}`;
-  const stallHtml = (s) => { const a = Object.keys(st.goods).filter((k) => s[k] > 0).map((k) => tag(k, s[k])); return a.length ? a.join(" ") : "<span class='pt-hint'>（空）</span>"; };
+  const cvText = (k) => (G(k).conv ? `折 ${G(k).conv[1]}×${ic(G(k).conv[0])}${G(G(k).conv[0]).n}` : "&nbsp;");      // 違禁品折成幾個合法貨物（算國王／王后獎勵用）；合法貨物留空行，卡片高度才一樣
+  const cvTitle = (k) => (G(k).conv ? ` title="算獎勵時，1 個${G(k).n}當作 ${G(k).conv[1]} 個${G(G(k).conv[0]).n}"` : "");
+  const stallHtml = (s) => { const a = Object.keys(st.goods).filter((k) => s[k] > 0).map((k) => tag(k, s[k]) + (G(k).conv ? `<small class="pt-hint">（折 ${s[k] * G(k).conv[1]}×${ic(G(k).conv[0])}）</small>` : "")); return a.length ? a.join(" ") : "<span class='pt-hint'>（空）</span>"; };
+  const LEGALS = () => Object.keys(st.goods).filter((k) => st.goods[k].legal);
+  // 折合後的合法貨物：自己的合法貨物 ＋ 違禁品依折算表換成的份數（國王／王后就是用這個數量比）
+  const eq = (stall) => { const t = {}; for (const k of LEGALS()) t[k] = stall[k] || 0; for (const k of Object.keys(st.goods)) if (G(k).conv) t[G(k).conv[0]] += (stall[k] || 0) * G(k).conv[1]; return t; };
+  const eqHtml = (i) => { const all = st.gs.map((g) => eq(g.stall)), t = all[i]; return LEGALS().map((k) => `<span class="${t[k] > 0 && t[k] === Math.max(...all.map((x) => x[k])) ? "top" : ""}">${ic(k)}${t[k]}</span>`).join(""); };
+  const legend = () => Object.keys(st.goods).filter((k) => G(k).conv).map((k) => `<span>${ic(k)}${G(k).n}＝${G(k).conv[1]}×${ic(G(k).conv[0])}${G(G(k).conv[0]).n}</span>`).join("");
   const nm = (i) => (st.players[i] ? esc(st.players[i].name) : "?");
   const offerText = (o) => !o ? "" : [o.gold ? `💎 ${o.gold} 靈石` : "", Object.keys(st.goods).filter((k) => o.goods[k]).map((k) => tag(k, o.goods[k])).join(" "), o.promise ? `承諾「${esc(o.promise)}」` : ""].filter(Boolean).join("　");
 
@@ -45,7 +51,7 @@ export function mountSn(root, { env, back }) {
       else if (ph === "load") stt = sh ? "等商販裝袋" : g.ld ? "已裝袋" : "裝袋中…";
       else if (ph === "inspect" || ph === "summary") stt = sh ? "把守城門" : g.done ? "已過關" : g.decl ? `申報 ${tag(g.decl, g.bagN)}${G(g.decl).n}` : "";
       return `<div class="pl${sh ? " sh" : ""}${i === st.you ? " me" : ""}${i === st.cur ? " cur" : ""}"><span class="n">${sh ? "👮 警長" : "商販"}${i === st.you ? "（你）" : ""}${p.off ? " ・離線" : ""}</span><b>${esc(p.name)}</b>
-        <span>💎 ${g.gold}</span><span class="stall">${stallHtml(g.stall)}</span><span class="stt">${stt}</span></div>`;
+        <span>💎 ${g.gold}</span><span class="stall">${stallHtml(g.stall)}</span><span class="eq" title="合法貨物＋違禁品折算後的總數（比國王／王后用）">折合 ${eqHtml(i)}</span><span class="stt">${stt}</span></div>`;
     }).join("");
   }
   function renderAct() {
@@ -63,12 +69,12 @@ export function mountSn(root, { env, back }) {
       if (merchant && !mg.ld) {
         const n = sel.size;
         h = `<div class="pt-box"><b>裝袋申報</b><p class="pt-hint">從手牌選 1～5 張放進袋子，再選要<b>申報</b>成什麼貨。袋子裡可以放別的貨（包括違禁品），但警長只聽得到你的申報：「${n || "N"} 個${G(decl).n}」。</p>
-          <div class="pt-seg" data-k="decl"><span>申報</span>${LEGAL.map((k) => `<button type="button" data-decl="${k}" aria-pressed="${decl === k}">${G(k).e} ${G(k).n}</button>`).join("")}</div>
+          <div class="pt-seg" data-k="decl"><span>申報</span>${LEGAL.map((k) => `<button type="button" data-decl="${k}" aria-pressed="${decl === k}">${ic(k)} ${G(k).n}</button>`).join("")}</div>
           <button class="pt-btn small seal" data-act="load" type="button"${n < 1 || n > 5 ? " disabled" : ""}>裝袋出發（${n} 張，申報 ${n}×${G(decl).n}）</button></div>`;
       } else h = `<div class="pt-box"><b>${merchant ? "已裝好袋子，等其他商販…" : isSh ? "你是警長，等商販裝袋。" : "你在旁觀。"}</b></div>`;
     } else if (ph === "inspect") {
       const cur = st.cur, q = st.queue;
-      const list = q.map((i) => `<button class="pt-btn small${i === cur ? " seal" : ""}" data-act="pick" data-i="${i}" type="button"${isSh ? "" : " disabled"}>${nm(i)}：申報 ${st.gs[i].bagN}×${G(st.gs[i].decl).e}${G(st.gs[i].decl).n}</button>`).join(" ");
+      const list = q.map((i) => `<button class="pt-btn small${i === cur ? " seal" : ""}" data-act="pick" data-i="${i}" type="button"${isSh ? "" : " disabled"}>${nm(i)}：申報 ${st.gs[i].bagN}×${ic(st.gs[i].decl)}${G(st.gs[i].decl).n}</button>`).join(" ");
       if (!q.length) h = "";
       else if (cur < 0) h = `<div class="pt-box"><b>${isSh ? "點一位商販，開始盤查" : `警長 ${nm(st.sheriff)} 正在挑人盤查…`}</b><p class="pt-hint">${isSh ? "每個人都要處理：可以開袋檢查、直接放行，或收下賄賂。" : "輪到你時，可以向警長提出賄賂，說服他別開袋。"}</p><div class="pt-row">${list}</div></div>`;
       else {
@@ -80,7 +86,7 @@ export function mountSn(root, { env, back }) {
           const mine = st.gs[me], cur0 = o || { gold: 0, goods: {}, promise: "" };
           body = `<p class="pt-hint">想讓警長放過你的袋子，就出個價：靈石、攤位上的貨、或一句承諾（口頭承諾沒有約束力）。警長收下就等於同意放行；他也可以不理你直接開袋。</p>
             <form class="offerf"><label>💎 靈石<input type="number" class="og" min="0" max="${mine.gold}" value="${cur0.gold}"></label>
-            ${Object.keys(st.goods).filter((k) => mine.stall[k] > 0).map((k) => `<label>${G(k).e}${G(k).n}（有 ${mine.stall[k]}）<input type="number" class="oq" data-k="${k}" min="0" max="${mine.stall[k]}" value="${cur0.goods[k] || 0}"></label>`).join("")}
+            ${Object.keys(st.goods).filter((k) => mine.stall[k] > 0).map((k) => `<label>${ic(k)}${G(k).n}（有 ${mine.stall[k]}）<input type="number" class="oq" data-k="${k}" min="0" max="${mine.stall[k]}" value="${cur0.goods[k] || 0}"></label>`).join("")}
             <label>承諾<input type="text" class="pt-input op" maxlength="30" placeholder="例如：下回合我不盤你" value="${esc(cur0.promise)}"></label>
             <button class="pt-btn small" type="submit">${o ? "修改提議" : "送出提議"}</button></form>`;
         } else body = `<p class="pt-hint">其他人也可以在聊天裡幫腔或起鬨。</p>`;
@@ -90,7 +96,7 @@ export function mountSn(root, { env, back }) {
       }
     } else if (ph === "summary") {
       const lines = st.feed.filter((f) => f.k === "log" && f.round === st.round).slice(-6);
-      h = `<div class="pt-box"><b>第 ${st.round} 回結束</b>${lines.map((f) => `<p class="pt-hint">${esc(f.text)}</p>`).join("")}<p class="pt-hint">${st.round >= st.total ? "最後一回，馬上結算。" : "幾秒後換下一位警長。"}</p></div>`;
+      h = `<div class="pt-box"><b>第 ${st.round} 回結束</b>${lines.map((f) => `<p class="pt-hint">${iconize(esc(f.text))}</p>`).join("")}<p class="pt-hint">${st.round >= st.total ? "最後一回，馬上結算。" : "幾秒後換下一位警長。"}</p></div>`;
     } else if (ph === "over") {
       h = `<div class="pt-box"><div class="pt-row" style="justify-content:center"><button class="pt-btn small" data-act="again" type="button">再來一局</button></div></div>`;
     }
@@ -101,7 +107,7 @@ export function mountSn(root, { env, back }) {
       const order = sc.map((s, i) => i).sort((a, b) => sc[b].total - sc[a].total);
     return `<p class="pt-banner seal">${st.early ? "提前結算" : "城門關閉，結算！"}</p>
         <p class="pt-hint" style="text-align:center">總分 ＝ 靈石 ＋ 攤位貨物價值 ＋ 各貨的國王／王后獎勵（違禁品也算價值，並折成合法貨物算獎勵）</p>
-        <ul class="pt-score">${order.map((i) => { const s = sc[i]; return `<li class="${i === me ? "me" : ""}"><span>${s.total === best ? "🏆 " : ""}${nm(i)}${i === me ? "（你）" : ""}<br><span class="pt-hint">💎${s.gold} ＋ 貨物 ${s.goods} ＋ 獎勵 ${s.bonus}${s.bd.length ? "　" + s.bd.map(esc).join("、") : ""}</span><br><span class="pt-hint">攤位：${stallHtml(st.gs[i].stall)}</span></span><span class="s"><b>${s.total}</b></span></li>`; }).join("")}</ul>`;
+        <ul class="pt-score">${order.map((i) => { const s = sc[i]; return `<li class="${i === me ? "me" : ""}"><span>${s.total === best ? "🏆 " : ""}${nm(i)}${i === me ? "（你）" : ""}<br><span class="pt-hint">💎${s.gold} ＋ 貨物 ${s.goods} ＋ 獎勵 ${s.bonus}${s.bd.length ? "　" + s.bd.map((b) => iconize(esc(b))).join("、") : ""}</span><br><span class="pt-hint">攤位：${stallHtml(st.gs[i].stall)}</span><br><span class="pt-hint eq">折合合法貨物：${eqHtml(i)}</span></span><span class="s"><b>${s.total}</b></span></li>`; }).join("")}</ul>`;
   }
   function renderHand() {
     const box = ui.main.querySelector(".hand"), me = st.you, ph = st.phase;
@@ -109,14 +115,15 @@ export function mountSn(root, { env, back }) {
     if (me < 0 || !st.hand) { box.hidden = true; return; }
     const pick = (ph === "market" && me !== st.sheriff && !st.gs[me].mk) || (ph === "load" && me !== st.sheriff && !st.gs[me].ld);
     box.hidden = false;
-    let h = `<h2>手牌${pick ? "（點選要用的牌）" : ""}</h2><div class="cards">${st.hand.map((k, i) => `<button type="button" class="cd${G(k).legal ? "" : " ban"}" data-card="${i}" aria-pressed="${sel.has(i)}"${pick ? "" : " disabled"}><span class="em">${ic(k)}</span><span>${G(k).n}</span><small>${G(k).legal ? "" : "違禁・"}值 ${G(k).v}</small></button>`).join("") || "<span class='pt-hint'>（沒有牌）</span>"}</div>`;
+    let h = `<h2>手牌${pick ? "（點選要用的牌）" : ""}</h2><div class="cards">${st.hand.map((k, i) => `<button type="button" class="cd${G(k).legal ? "" : " ban"}" data-card="${i}" aria-pressed="${sel.has(i)}"${pick ? "" : " disabled"}><span class="em">${ic(k)}</span><span>${G(k).n}</span><small>${G(k).legal ? "" : "違禁・"}值 ${G(k).v}</small><small class="cv"${cvTitle(k)}>${cvText(k)}</small></button>`).join("") || "<span class='pt-hint'>（沒有牌）</span>"}</div>`;
     h += `<p class="pt-hint bagline">${st.myBag && ph === "inspect" ? `你的袋子（只有你看得到）：${st.myBag.map((k) => ic(k) + G(k).n).join(" ")}` : "&nbsp;"}</p>`;
-    h += `<p class="pt-hint" style="margin-top:6px">牌庫剩 ${st.deckN} 張。違禁品（血丹、魂幡、禁術玉簡、魔劍）賣價高，但被抓到會沒收並罰金。</p>`;
+    h += `<div class="legend"><b>違禁品折算</b><span class="lgd">${legend()}</span><small>（只用來比國王／王后，賣價另算）</small></div>`;
+    h += `<p class="pt-hint" style="margin-top:6px">牌庫剩 ${st.deckN} 張。違禁品賣價高，但被抓到會沒收並罰金。</p>`;
     box.innerHTML = h;
   }
   function renderFeed() {
     const f = ui.main.querySelector(".feed"), near = f.scrollHeight - f.scrollTop - f.clientHeight < 40;
-    f.innerHTML = st.feed.map((x) => (x.k === "chat" ? `<p><b>${esc(x.name)}</b>：${esc(x.text)}</p>` : `<p class="lg">· ${esc(x.text)}</p>`)).join("") || `<p class="pt-hint">還沒有動靜。</p>`;
+    f.innerHTML = st.feed.map((x) => (x.k === "chat" ? `<p><b>${esc(x.name)}</b>：${esc(x.text)}</p>` : `<p class="lg">· ${iconize(esc(x.text))}</p>`)).join("") || `<p class="pt-hint">還沒有動靜。</p>`;
     if (near) f.scrollTop = f.scrollHeight;
   }
   function renderLobby() {
