@@ -83,23 +83,28 @@ NSFW_QUALITY_RULE = (
 
 
 def _gen_tool_text() -> str:
-    en = [k for k in AI_QUALITIES if GEN[k]["prompt_lang"] != "zh"]
-    zh = [k for k in AI_QUALITIES if GEN[k]["prompt_lang"] == "zh"]
-    s = "prompt 寫畫面描述：主體、動作、場景、風格、光線、構圖；"
-    if en:
-        s += f"quality 為 {'、'.join(en)} 時 prompt 請用英文寫（先把使用者的意思翻成英文再描述得具體一點）"
-    if zh:
-        s += ("；" if en else "") + f"quality 為 {'、'.join(zh)} 時可以直接用中文"
-    s += "。quality：預設用 " + AI_DEFAULT + "；" + "；".join(
-        f"{k}（{GEN[k]['label']}，約 {_eta_text(GEN[k]['eta'])}）" + (f"：{GEN[k]['hint']}" if GEN[k]["hint"] else "") for k in AI_QUALITIES) + "。"
+    """quality 欄位的說明：一個畫質一行，短而明確。"""
+    s = "選一個畫質，預設 " + AI_DEFAULT + "。" + "；".join(
+        f"{k}＝{GEN[k]['label']}約{_eta_text(GEN[k]['eta']).replace(' ', '')}" + (f"，{GEN[k]['hint']}" if GEN[k]["hint"] else "") for k in AI_QUALITIES) + "。"
     if UNCENSORED:
-        s += NSFW_QUALITY_RULE
+        s += "有裸露、色情、成人內容一律選 " + "、".join(UNCENSORED) + "（其他畫質有過濾會畫壞）。"
     return s
 
 
+def _prompt_lang_text() -> str:
+    en = [k for k in AI_QUALITIES if GEN[k]["prompt_lang"] != "zh"]
+    zh = [k for k in AI_QUALITIES if GEN[k]["prompt_lang"] == "zh"]
+    s = "畫面描述：主體、動作、場景、風格、光線。"
+    if en:
+        s += f"quality 是 {'、'.join(en)} 時用英文寫"
+    if zh:
+        s += ("，" if en else "") + f"是 {'、'.join(zh)} 時中文也可以"
+    return s + "。"
+
+
 def _edit_tool_text() -> str:
-    return "edit_quality：" + "；".join(
-        f"{k}（{EDITS[k]['label']}，約 {_eta_text(EDITS[k]['eta'])}）" + (f"：{EDITS[k]['hint']}" if EDITS[k]["hint"] else "") for k in EDITS) + f"。預設 {DEFAULT_EDIT}。"
+    return "選一個畫質，預設 " + DEFAULT_EDIT + "。" + "；".join(
+        f"{k}＝{EDITS[k]['label']}約{_eta_text(EDITS[k]['eta']).replace(' ', '')}" + (f"，{EDITS[k]['hint']}" if EDITS[k]["hint"] else "") for k in EDITS) + "。"
 
 
 DISCORD_LIMIT = 7_800_000          # 一般伺服器單檔 8MB 上限，留一點空間
@@ -109,17 +114,15 @@ TOOL = {
     "function": {
         "name": "draw_image",
         "description": (
-            "用畫圖模型畫一張圖（插畫、風景、物品、卡通角色、概念圖等）。使用者說「畫一張…」「幫我畫…」「生一張圖」時呼叫。"
-            "畫一張要等 30 秒到幾分鐘，畫好後程式會自動貼出來，你呼叫後只要簡短回一句「在畫了」就好，不要說已經畫好、不要描述圖的內容。"
-            "【只能在年齡限制（NSFW）頻道使用，在其他頻道呼叫會被程式擋下並回覆說明，你照轉述即可】【不能畫】涉及未成年人的性暗示或色情內容（一律拒絕，不要呼叫工具、也不要偷偷改成類似的東西）；其他都可以畫（任何膚色、種族、國籍、外貌、性別、文化的人物都可以，不要自己加限制或拒絕）。"
-            + _gen_tool_text()
+            "畫一張新圖。使用者要你畫圖、生圖時就呼叫，不用先問。"
+            "呼叫後只回一句「在畫了」，圖由程式自動貼出，不要說已畫好、不要描述圖。涉及未成年人的性內容一律拒絕、不呼叫。"
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "prompt": {"type": "string", "description": "要畫的畫面描述"},
-                "quality": {"type": "string", "enum": AI_QUALITIES, "description": f"畫質／速度，預設 {AI_DEFAULT}"},
-                "scale": {"type": "string", "enum": ["normal", "large", "huge"], "description": "圖片大小，預設 normal。只有使用者特別提到要大張／高解析度／高清／2K／4K／壁紙級時才用：large（長邊約 1900 像素）或 huge（長邊 2048 像素，API 上限），會比較久，而且只支援 fast 畫質"},
+                "prompt": {"type": "string", "description": _prompt_lang_text()},
+                "quality": {"type": "string", "enum": AI_QUALITIES, "description": _gen_tool_text()},
+                "scale": {"type": "string", "enum": ["normal", "large", "huge"], "description": "預設 normal。只有使用者要大張、高解析度、4K、壁紙時才用 large 或 huge（較慢，只有部分畫質支援）。"},
                 "shape": {"type": "string", "enum": ["square", "landscape", "portrait"], "description": "square 正方形（預設）、landscape 橫式（風景、桌布）、portrait 直式（手機桌布、人物全身）"},
             },
             "required": ["prompt"],
@@ -142,16 +145,13 @@ HQ_TOOL = {
     "function": {
         "name": "draw_image_hq",
         "description": (
-            "精細畫圖：用最高畫質的模型慢慢畫一張很精細的圖（細節、光影、質感都比一般畫圖好），要等好幾分鐘（約 "
-            + _eta_text(GEN[HQ_KEY]["eta"] if HQ_KEY in GEN else 600) + "），畫好後程式會自動貼出來。"
-            "使用者要畫圖就呼叫，不用特地問；呼叫後只簡短回一句「在畫了，精細版要等幾分鐘」，不要說已經畫好、不要描述圖的內容。"
-            "【不能畫】涉及未成年人的性暗示或色情內容（一律拒絕，不要呼叫工具）。（裸露、成人內容程式會自動改用無限制的模型畫。）"
-            "prompt 請用英文寫，先把使用者的意思翻成英文，再補成具體的畫面描述：主體、動作、場景、風格、光線、構圖、質感。"
+            "精細畫圖：用最高畫質慢慢畫一張，要等約 " + _eta_text(GEN[HQ_KEY]["eta"] if HQ_KEY in GEN else 600) + "。使用者要畫圖就呼叫，不用先問。"
+            "呼叫後只回一句「在畫了，精細版要等幾分鐘」，圖由程式自動貼出，不要說已畫好、不要描述圖。涉及未成年人的性內容一律拒絕、不呼叫。"
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "prompt": {"type": "string", "description": "要畫的畫面描述（英文，具體）"},
+                "prompt": {"type": "string", "description": "用英文寫的畫面描述：主體、動作、場景、風格、光線、質感。"},
                 "shape": {"type": "string", "enum": ["square", "landscape", "portrait"], "description": "square 正方形（預設）、landscape 橫式（風景、桌布）、portrait 直式（手機桌布、人物全身）"},
             },
             "required": ["prompt"],
@@ -174,11 +174,9 @@ HQ_EDIT_TOOL = {
     "function": {
         "name": "edit_image_hq",
         "description": (
-            "精細改圖：用最高畫質的模型慢慢修改使用者給的圖片（改顏色、加或移除物件、換風格、細節修飾等），畫質比一般改圖好很多，要等好幾分鐘（約 "
-            + _eta_text(EDITS[HQ_EDIT_KEY]["eta"] if HQ_EDIT_KEY in EDITS else 600) + "）。"
-            "使用者傳了圖片（或回覆一則有圖的訊息）並說要改時呼叫；要改的圖由程式自動取得，你不用處理圖片。呼叫後只簡短回一句「在改了，精細版要等幾分鐘」，不要說已經改好。"
-            "如果要改的是剛才用 web_image 上網找到的圖，use_found 設 true。prompt 寫「改什麼」，可加上 \"Keep everything else the same.\"。"
-            "涉及未成年人的性暗示或色情內容一律拒絕，不要呼叫工具。"
+            "精細改圖：用最高畫質慢慢修改使用者的圖，要等約 " + _eta_text(EDITS[HQ_EDIT_KEY]["eta"] if HQ_EDIT_KEY in EDITS else 600) + "。"
+            "使用者傳了圖（或回覆有圖的訊息）並要改時呼叫；圖由程式自動取得，不用你處理。"
+            "呼叫後只回一句「在改了，精細版要等幾分鐘」，不要說已改好。涉及未成年人的性內容一律拒絕、不呼叫。"
         ),
         "parameters": {
             "type": "object",
@@ -452,16 +450,13 @@ EDIT_TOOL = {
     "function": {
         "name": "edit_image",
         "description": (
-            "修改使用者給的圖片（改天氣／時間／顏色、加或移除物件、換風格等）。使用者傳了圖片（或回覆一則有圖的訊息）並說「改成…」「把…換成…」「幫我修圖」時呼叫；"
-            "要改的圖由程式自動從這則訊息（或被回覆的訊息）的附件取得，你不用處理圖片。畫好要等約 20 秒，你呼叫後只要簡短回一句「在改了」就好。"
-            "如果要改的是剛才用 web_image 上網找到的圖（不是使用者傳的附件），use_found 設 true。"
-            "prompt 寫「改什麼」，中英文都可以：使用者用中文講就直接用中文（不用翻譯），英文通常更穩定；可加上 \"Keep everything else the same.\"（其他部分維持不變）。" 
-            "圖中要加字或改字（招牌、標語、海報字）時，快速模式容易亂碼，這種情況請依 edit_quality 的說明選適合文字的那一種；即使如此也不要保證每個字都完全正確。涉及未成年人的性暗示或色情內容一律拒絕、不呼叫。"
+            "修改使用者給的圖。使用者傳了圖（或回覆有圖的訊息）並說要改什麼時呼叫；圖由程式自動取得，不用你處理。"
+            "要改的是剛用 web_image 找到的圖時，use_found 設 true。呼叫後只回一句「在改了」，不要說已改好。涉及未成年人的性內容一律拒絕、不呼叫。"
         ),
         "parameters": {
             "type": "object",
-            "properties": {"prompt": {"type": "string", "description": "修改指令（中英文皆可）"},
-                           "use_found": {"type": "boolean", "description": "true＝改剛才用 web_image 找到的圖，而不是這則訊息的附件"},
+            "properties": {"prompt": {"type": "string", "description": "只寫要改什麼，中英文都可以，可加 Keep everything else the same."},
+                           "use_found": {"type": "boolean", "description": "true＝改剛用 web_image 找到的圖，不是這則訊息的附件"},
                            "edit_quality": {"type": "string", "enum": list(EDITS), "description": _edit_tool_text()}},
             "required": ["prompt"],
         },
