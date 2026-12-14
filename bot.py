@@ -38,6 +38,8 @@ from dbot.ai import voicechat
 from dbot.ai import selfhelp
 from dbot.ai import announce
 from dbot.ai import mention
+from dbot.ai import musebridge
+from dbot.ai import claudeweb
 from dbot.ai import pcbuild
 from dbot.ai import stock
 from dbot.core import gamelog
@@ -237,6 +239,18 @@ intents.presences = True     # 同上：Presence Intent 也要開
 
 class _Tree(app_commands.CommandTree):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if claudeweb.is_channel(interaction.channel_id or 0):     # Claude 頻道只用來跟 Claude 說話
+            try:
+                await interaction.response.send_message("這個頻道只用來跟 Claude 說話，指令請到別的頻道用。", ephemeral=True)
+            except discord.HTTPException:
+                pass
+            return False
+        if musebridge.enabled() and interaction.channel_id == musebridge.channel_id():     # #muse 頻道只用來跟 Muse 說話
+            try:
+                await interaction.response.send_message("這個頻道只用來跟 Muse 說話，指令請到別的頻道用。", ephemeral=True)
+            except discord.HTTPException:
+                pass
+            return False
         ch = interaction.channel
         models.set_channel(interaction.channel_id, getattr(ch, "parent_id", None))     # 讓 call_model 知道在哪個頻道（/頻道模型）
         return True
@@ -252,6 +266,8 @@ class Bot(discord.Client):
 
     async def setup_hook(self):
         self.http_session = aiohttp.ClientSession()
+        if musebridge.enabled():   # #muse 頻道 <-> Muse 橋接：每 3 秒問一次有沒有回覆
+            self._muse_task = asyncio.create_task(musebridge.poll_loop(self, self.http_session))
         economy.start_voice_loop()  # 掛語音也賺代幣
         economy.loan_judge = loan_judge
         economy.gallery_chat = gallery_chat   # Activity 圖創區跟大笨bot說話
@@ -756,6 +772,14 @@ async def on_ready():
 
 @client.event
 async def on_message(msg: discord.Message):
+    if claudeweb.is_channel(msg):      # Claude 頻道：轉給本機 claude-web（不賺代幣、不記錄、不給一般 AI 回）
+        if msg.author.id != client.user.id:
+            await claudeweb.handle(msg, client.http_session)
+        return
+    if musebridge.is_muse_channel(msg):      # #muse 頻道只做一件事：轉給 Muse（不賺代幣、不記錄、不給 AI 回）
+        if msg.author.id != client.user.id:
+            await musebridge.forward(msg, client.http_session)
+        return
     models.set_channel(msg.channel.id, getattr(msg.channel, "parent_id", None))     # /頻道模型：這則訊息用哪個頻道的模型設定
     economy.on_message(msg)
     dmlog.record(msg)
